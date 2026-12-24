@@ -4,6 +4,7 @@ import { ShieldAlert, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   approveDeaneryReport,
+  listAdminIds,
   listAuditLogs,
   listCircles,
   listDeaneryReports,
@@ -29,6 +30,7 @@ export const AdminDashboard: React.FC = () => {
   const [reports, setReports] = useState<DeaneryReport[]>([]);
   const [reservations, setReservations] = useState<ResourceReservation[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [adminIds, setAdminIds] = useState<string[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -36,13 +38,14 @@ export const AdminDashboard: React.FC = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const [c, p, rep, res, u, logs] = await Promise.all([
+      const [c, p, rep, res, u, logs, admins] = await Promise.all([
         listCircles(),
         listProjects(user.uid, isAdmin),
         listDeaneryReports(user.uid, isAdmin),
         listReservations(),
         listLeaderboardUsers(),
         listAuditLogs(user.uid, isAdmin),
+        isAdmin ? listAdminIds() : Promise.resolve([]),
       ]);
       setCircles(c);
       setProjects(p);
@@ -50,6 +53,7 @@ export const AdminDashboard: React.FC = () => {
       setReservations(res);
       setUsers(u);
       setAuditLogs(logs);
+      setAdminIds(admins);
     } finally {
       setLoading(false);
     }
@@ -58,6 +62,26 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     void loadAll();
   }, [user?.uid, isAdmin]);
+
+  // A profile can say "admin" without being in the registry; show the real rights.
+  const actualRole = (u: UserProfile): UserProfile['role'] => {
+    if (adminIds.includes(u.id) || u.id === user?.uid) return 'admin';
+    return u.role === 'admin' ? 'researcher' : u.role;
+  };
+
+  const handleRoleChange = async (target: UserProfile, role: UserProfile['role']) => {
+    if (!user) return;
+    if (
+      role === 'admin' &&
+      !window.confirm(
+        `Nadać uprawnienia administratora użytkownikowi ${target.displayName}? Zobaczy prywatne dane wszystkich osób i będzie zatwierdzać budżety oraz raporty.`
+      )
+    ) {
+      return;
+    }
+    await updateUserRoleByAdmin(user.uid, target.id, role);
+    await loadAll();
+  };
 
   if (!isAdmin) {
     return (
@@ -230,9 +254,11 @@ export const AdminDashboard: React.FC = () => {
                       <p className="text-xs text-slate-500 dark:text-slate-300 truncate">{u.faculty}</p>
                     </div>
                     <select
-                      value={u.role}
+                      value={actualRole(u)}
+                      disabled={u.id === user?.uid}
+                      title={u.id === user?.uid ? 'Nie możesz zmienić własnej roli' : undefined}
                       onChange={(e) =>
-                        void updateUserRoleByAdmin(u.id, e.target.value as UserProfile['role']).then(loadAll)
+                        void handleRoleChange(u, e.target.value as UserProfile['role'])
                       }
                       aria-label={`Rola użytkownika ${u.displayName}`}
                       className="px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"

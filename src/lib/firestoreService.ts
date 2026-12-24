@@ -813,13 +813,42 @@ export async function listLeaderboardUsers(): Promise<UserProfile[]> {
   }
 }
 
-export async function updateUserRoleByAdmin(uid: string, role: UserProfile['role']) {
+/** Ids of the people in the admin registry, which is what the rules check. */
+export async function listAdminIds(): Promise<string[]> {
+  const path = 'admins';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return snap.docs.map((d) => d.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Admin rights come from `/admins/{uid}`; the role on the profile is only a
+ * label. One batch keeps the two in step and leaves a trace in the audit log.
+ */
+export async function updateUserRoleByAdmin(actorId: string, uid: string, role: UserProfile['role']) {
   const path = `users/${uid}`;
   try {
-    await updateDoc(doc(db, 'users', uid), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', uid), {
       role,
       updatedAt: serverTimestamp(),
     });
+    if (role === 'admin') {
+      batch.set(doc(db, 'admins', uid), { uid, grantedBy: actorId, createdAt: serverTimestamp() });
+    } else {
+      batch.delete(doc(db, 'admins', uid));
+    }
+    batch.set(doc(collection(db, 'auditLogs')), {
+      actorId,
+      action: 'USER_ROLE_CHANGED',
+      resourceType: 'users',
+      details: `Nowa rola użytkownika ${uid}: ${role}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
