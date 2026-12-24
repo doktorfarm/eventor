@@ -34,6 +34,8 @@
         "faculty": { "type": "string", "maxLength": 120 },
         "department": { "type": "string", "maxLength": 120 },
         "role": { "type": "string", "enum": ["student", "researcher", "admin"] },
+        "userFunction": { "type": "string", "enum": ["circle_member", "circle_board", "supervisor", "stn", "independent"], "description": "Self-declared at registration; never grants rights." },
+        "circleName": { "type": "string", "maxLength": 140 },
         "xp": { "type": "integer" },
         "level": { "type": "integer" },
         "badgesCount": { "type": "integer" },

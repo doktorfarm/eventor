@@ -28,6 +28,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ErrorToast } from './components/ErrorToast';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { LoginView } from './components/LoginView';
+import { RegistrationView } from './components/RegistrationView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
@@ -134,10 +135,12 @@ const WorkspaceShell: React.FC = () => {
     notifications,
     unreadCount,
     login,
+    needsRegistration,
     logout,
     markNotificationRead,
   } = useAuth();
 
+  const [page, setPage] = useState(() => window.location.hash);
   const [requestedModule, setRequestedModule] = useState<ModuleId>(moduleFromHash);
   const activeModule = requestedModule === 'admin-dashboard' && !isAdmin ? 'researcher-dashboard' : requestedModule;
   // Once opened, the workspace stays loaded, so people return to the exact place they left.
@@ -164,7 +167,10 @@ const WorkspaceShell: React.FC = () => {
   }, [darkMode]);
 
   useEffect(() => {
-    const follow = () => setRequestedModule(moduleFromHash());
+    const follow = () => {
+      setPage(window.location.hash);
+      setRequestedModule(moduleFromHash());
+    };
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
@@ -189,10 +195,24 @@ const WorkspaceShell: React.FC = () => {
     );
   }
 
-  if (!user) {
+  if (needsRegistration || (!user && page === '#/rejestracja')) {
     return (
       <>
-        <LoginView onLogin={login} />
+        <RegistrationView />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  if (!user || page === '#/start') {
+    const signIn = async () => {
+      await login();
+      // The start page stays open for signed-in people, so leave it after signing in.
+      if (window.location.hash === '#/start') window.location.hash = '/researcher-dashboard';
+    };
+    return (
+      <>
+        <LoginView onLogin={signIn} signedIn={Boolean(user)} />
         <OfflineIndicator />
       </>
     );
@@ -292,14 +312,14 @@ const WorkspaceShell: React.FC = () => {
         }`}
       >
         <div className="h-20 px-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
+          <a href="#/start" title={t('Strona główna')} className="flex items-center gap-2.5 rounded-lg">
             <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0">
               <GraduationCap className="w-5 h-5" />
             </span>
             <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               AkademiaOS
             </span>
-          </div>
+          </a>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
@@ -391,7 +411,7 @@ const WorkspaceShell: React.FC = () => {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 hidden sm:inline whitespace-nowrap">AkademiaOS</span>
+              <a href="#/start" className="text-slate-500 dark:text-slate-300 hover:underline hidden sm:inline whitespace-nowrap">AkademiaOS</a>
               <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">/</span>
               <span className="font-display font-semibold text-slate-900 dark:text-white truncate">
                 {t(MODULE_TITLES[activeModule])}

@@ -31,3 +31,4 @@
 - **Board Takeover**: Board member adds themselves or others to `managerIds`, or changes the budget.
 - **Page Hijack**: Owner of circle A overwrites `/circlePages/<slug of circle B>` or points `pageSlug` at it.
 - **Draft Leak**: Visitor without an account reads a page that is unpublished or belongs to a pending or archived circle.
+15. **Rights by Declaration**: User registers with `userFunction: "stn"` or `"circle_board"` and then lists other people's `/projects`. The declared function must never appear in a permission check.
