@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   ResponsiveContainer,
@@ -9,7 +7,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Award, BarChart3, Headphones, Trophy } from 'lucide-react';
+import { Award, BarChart3, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { GAMIFICATION_BADGES } from '../data/academicCatalog';
 import {
@@ -47,20 +45,8 @@ export const AnalyticsGamificationModule: React.FC = () => {
     ? episodes.slice(0, 6).map((ep, idx) => ({
         name: `Odc. ${idx + 1}`,
         odsluchania: ep.playsCount,
-        retencja: Math.min(96, 62 + ((idx * 9) % 30)),
       }))
-    : [
-        { name: 'Odc. 1', odsluchania: 84, retencja: 76 },
-        { name: 'Odc. 2', odsluchania: 126, retencja: 81 },
-        { name: 'Odc. 3', odsluchania: 142, retencja: 85 },
-      ];
-
-  const listenerTrendData = [
-    { tydzien: 'Tydz. 1', minuty: 35 },
-    { tydzien: 'Tydz. 2', minuty: 58 },
-    { tydzien: 'Tydz. 3', minuty: 74 },
-    { tydzien: 'Tydz. 4', minuty: Math.max(45, totalMinutes + activeSubsCount * 18) },
-  ];
+    : [];
 
   const userXp = profile?.xp || 0;
   const userLevel = profile?.level || 1;
@@ -129,17 +115,19 @@ export const AnalyticsGamificationModule: React.FC = () => {
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-blue-700 dark:text-blue-400" />
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                Odsłuchania i wskaźnik utrzymania uwagi (%) wg odcinków
+                Odsłuchania wg odcinków
               </h2>
             </div>
-            <div className="h-64 w-full">
+            {hostChartData.length === 0 && (
+              <p className="text-sm text-slate-500">Wykres pojawi się po dodaniu pierwszego odcinka.</p>
+            )}
+            <div className={hostChartData.length === 0 ? 'hidden' : 'h-64 w-full'}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={hostChartData}>
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#64748B" />
                   <YAxis tick={{ fontSize: 12 }} stroke="#64748B" />
                   <Tooltip />
                   <Bar dataKey="odsluchania" name="Odsłuchania" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="retencja" name="Utrzymanie uwagi (%)" fill="#0F172A" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -158,9 +146,9 @@ export const AnalyticsGamificationModule: React.FC = () => {
               </p>
             </div>
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500">Czas nauki audio w tym miesiącu</p>
+              <p className="text-xs text-slate-500">Dostępne materiały audio</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-                {Math.max(45, totalMinutes + activeSubsCount * 18)} min
+                {totalMinutes} min
               </p>
             </div>
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
@@ -168,32 +156,6 @@ export const AnalyticsGamificationModule: React.FC = () => {
               <p className="text-base font-semibold text-slate-900 dark:text-white truncate">
                 {profile?.faculty || 'Nauki Techniczne'}
               </p>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <Headphones className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                Tygodniowa aktywność słuchacza (minuty materiałów naukowych)
-              </h2>
-            </div>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={listenerTrendData}>
-                  <XAxis dataKey="tydzien" tick={{ fontSize: 12 }} stroke="#64748B" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="#64748B" />
-                  <Tooltip />
-                  <Area
-                    type="monotone"
-                    dataKey="minuty"
-                    name="Minuty słuchania"
-                    stroke="#1D4ED8"
-                    fill="#DBEAFE"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
             </div>
           </div>
         </div>

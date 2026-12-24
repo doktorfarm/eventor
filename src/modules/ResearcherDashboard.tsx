@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Database, Loader2, RefreshCw } from 'lucide-react';
+import { isGrantOpen, sortGrants } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import {
@@ -54,17 +56,11 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
     setLoadingRecs(true);
     try {
       const interests = projects.map((p) => p.title).join('; ') || 'granty NCN, robotyka, publikacje Open Access, podcasty naukowe';
-      const res = await fetch('/api/ai/recommendations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('recommendations', {
           faculty: profile?.faculty,
           role: profile?.role,
           interests,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Nie udało się wygenerować rekomendacji.');
+        });
       setRecommendations(Array.isArray(data.items) ? data.items : []);
     } catch (err) {
       setRecError(err instanceof Error ? err.message : 'Błąd silnika rekomendacji AI.');
@@ -97,7 +93,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
   };
 
   const totalBudget = projects.reduce((s, p) => s + p.totalBudget, 0);
-  const nearestGrants = POLISH_AND_EU_GRANTS.slice(0, 4);
+  const nearestGrants = sortGrants(POLISH_AND_EU_GRANTS).slice(0, 4);
 
   return (
     <div className="space-y-8">
@@ -105,7 +101,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
           <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-            {profile?.faculty || 'Uczelnia Wyższa'} · Indeks: {privatePii?.studentIndexNumber || 'USOS'} · Poziom {profile?.level || 1} ({profile?.xp || 0} XP)
+            {profile?.faculty || 'Uczelnia Wyższa'} · Indeks: {privatePii?.studentIndexNumber || 'nie podano'} · Poziom {profile?.level || 1} ({profile?.xp || 0} XP)
           </p>
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
             Pulpit Naukowca — {profile?.academicTitle ? `${profile.academicTitle} ` : ''}{profile?.displayName}
@@ -257,7 +253,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
                 </div>
                 <div className="text-right font-mono tabular-nums shrink-0">
                   <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">{g.maxAmount}</p>
-                  <p className="text-xs text-slate-500">{g.deadline}</p>
+                  <p className="text-xs text-slate-500">{isGrantOpen(g) ? g.deadline : `zakończony ${g.deadline}`}</p>
                 </div>
               </div>
             ))}

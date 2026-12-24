@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookMarked, Check, Languages, Loader2 } from 'lucide-react';
+import { postAi } from '../lib/api';
 import { GRANT_KNOWLEDGE_BASE, LANGUAGE_FLASHCARDS } from '../data/academicCatalog';
 
 export const LanguagesAndGrantKBModule: React.FC = () => {
@@ -19,13 +20,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
     setError(null);
     setLoadingTutor(true);
     try {
-      const res = await fetch('/api/ai/language-tutor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetLanguage, taskType, userText }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd lektora AI.');
+      const data = await postAi('language-tutor', { targetLanguage, taskType, userText });
       setTutorOutput(data.response || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się uruchomić lektora językowego.');

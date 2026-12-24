@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileCheck2, FileText, Loader2 } from 'lucide-react';
+import { currentAcademicYear } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import {
   approveDeaneryReport,
@@ -15,7 +17,7 @@ export const DeaneryReportsModule: React.FC = () => {
   const { user, profile, isAdmin } = useAuth();
   const [reports, setReports] = useState<DeaneryReport[]>([]);
   const [circleName, setCircleName] = useState('Koło Naukowe Sztucznej Inteligencji i Robotyki');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const [academicYear, setAcademicYear] = useState(() => currentAcademicYear());
   const [highlights, setHighlights] = useState('');
   const [generatedText, setGeneratedText] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -47,19 +49,13 @@ export const DeaneryReportsModule: React.FC = () => {
     setError(null);
     setGenerating(true);
     try {
-      const res = await fetch('/api/ai/deanery-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('deanery-report', {
           circleName,
           academicYear,
           faculty: profile?.faculty,
           metricsSummary: metricsSnapshot,
           highlights,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd generowania raportu.');
+        });
       setGeneratedText(data.reportText || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się wygenerować raportu.');

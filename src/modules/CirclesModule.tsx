@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Plus, Search, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
+  addCircleMember,
   createCircle,
   decideCircleApplication,
   listCircleApplications,
@@ -102,8 +103,8 @@ export const CirclesModule: React.FC = () => {
       });
       setMotivation('');
       setSkills('');
-      setStatusMessage('Zgłoszenie rekrutacyjne zostało wysłane do opiekuna koła (+30 XP).');
       await openCircleRecruitment(selectedCircle);
+      setStatusMessage('Zgłoszenie rekrutacyjne zostało wysłane do opiekuna koła (+30 XP).');
     } finally {
       setSubmitting(false);
     }
@@ -113,9 +114,7 @@ export const CirclesModule: React.FC = () => {
     if (!selectedCircle) return;
     await decideCircleApplication(selectedCircle.id, app.id, decision);
     if (decision === 'approved') {
-      await updateCircleStatusOrRecruitment(selectedCircle.id, {
-        membersCount: (selectedCircle.membersCount || 1) + 1,
-      });
+      await addCircleMember(selectedCircle.id);
       await loadData();
     }
     await openCircleRecruitment(selectedCircle);

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ExternalLink, Loader2, Search } from 'lucide-react';
+import { daysFromToday, firstAmount, isGrantOpen, sortGrants } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import { awardUserXP, createProject } from '../lib/firestoreService';
@@ -24,7 +26,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
   const [aiError, setAiError] = useState<string | null>(null);
   const [startedMsg, setStartedMsg] = useState<string | null>(null);
 
-  const filteredGrants = POLISH_AND_EU_GRANTS.filter((g) => {
+  const filteredGrants = sortGrants(POLISH_AND_EU_GRANTS).filter((g) => {
     const q = search.toLowerCase();
     const matchText =
       g.title.toLowerCase().includes(q) ||
@@ -44,18 +46,12 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
     setAiError(null);
     setLoadingAi(true);
     try {
-      const res = await fetch('/api/ai/grant-advisor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('grant-advisor', {
           mode: advisorMode,
           topic,
           applicantRole: profile?.role === 'student' ? 'student / koło naukowe' : 'naukowiec / doktorant',
           budgetNeed,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd analizy grantowej.');
+        });
       setAiResult(data.advice || '');
       if (user) {
         await awardUserXP(user.uid, 35);
@@ -69,15 +65,15 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
 
   const handleCreateProjectFromGrant = async (grant: GrantOpportunity) => {
     if (!user) return;
-    const numericEstimate = parseInt(grant.maxAmount.replace(/\D/g, ''), 10) || 100000;
+    const numericEstimate = firstAmount(grant.maxAmount) ?? 100000;
     await createProject(user.uid, {
       title: `Wniosek badawczy: ${grant.title}`,
       grantProgram: grant.title,
       fundingSource: grant.agency,
       currency: grant.currency,
       totalBudget: numericEstimate,
-      startDate: '2026-10-01',
-      endDate: '2028-09-30',
+      startDate: daysFromToday(0),
+      endDate: daysFromToday(730),
       summary: grant.summary,
     });
     setStartedMsg(`Utworzono roboczy projekt grantowy dla „${grant.title}”.`);
@@ -269,7 +265,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                   {grant.maxAmount}
                 </p>
                 <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                  Nabór do: {grant.deadline}
+                  {isGrantOpen(grant) ? 'Nabór do:' : 'Nabór zakończony:'} {grant.deadline}
                 </p>
               </div>
             </div>

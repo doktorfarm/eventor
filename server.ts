@@ -3,6 +3,8 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
+import { createTokenVerifier, requireUser } from './serverAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -35,14 +37,22 @@ function handleAiError(res: express.Response, err: unknown, fallbackLabel: strin
     : message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY')
       ? 403
       : 500;
-  res.status(status).json({
-    error: `Błąd usługi AI (${fallbackLabel}): ${message}`,
-  });
+  // The full message stays in the server log; it can name keys and projects.
+  const reason =
+    status === 429
+      ? 'wyczerpano limit zapytań, spróbuj później'
+      : status === 403
+        ? 'serwer nie ma dostępu do modelu, sprawdź GEMINI_API_KEY'
+        : 'spróbuj ponownie za chwilę';
+  res.status(status).json({ error: `Błąd usługi AI (${fallbackLabel}): ${reason}.` });
 }
 
 async function createServer() {
   const app = express();
-  app.use(express.json({ limit: '12mb' }));
+  // Check the login before reading the body, so strangers cannot send big uploads.
+  app.use('/api/ai', requireUser(createTokenVerifier(firebaseConfig.projectId)));
+  // Room for the 14 MB of base64 audio that the transcription route accepts.
+  app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -444,6 +454,16 @@ async function createServer() {
     } catch (err) {
       handleAiError(res, err, 'Rekomendacje treści AI');
     }
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Nie ma takiego adresu API.' });
+  });
+  app.use('/api', (err: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const status = err.status ?? 500;
+    res.status(status).json({
+      error: status === 413 ? 'Plik jest zbyt duży (limit ok. 10 MB).' : 'Nieprawidłowe zapytanie.',
+    });
   });
 
   // Vite middleware in dev / static files in production

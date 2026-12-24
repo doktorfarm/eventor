@@ -9,6 +9,7 @@ import {
   listProjects,
   updateExpenseStatus,
 } from '../lib/firestoreService';
+import { daysFromToday } from '../lib/dates';
 import type { ProjectExpense, ResearchProject } from '../types';
 
 const CATEGORY_LABELS: Record<ProjectExpense['category'], string> = {
@@ -33,8 +34,8 @@ export const ProjectsBudgetsModule: React.FC = () => {
   const [fundingSource, setFundingSource] = useState('Narodowe Centrum Nauki');
   const [currency, setCurrency] = useState<'PLN' | 'EUR'>('PLN');
   const [totalBudget, setTotalBudget] = useState('140000');
-  const [startDate, setStartDate] = useState('2026-03-01');
-  const [endDate, setEndDate] = useState('2027-02-28');
+  const [startDate, setStartDate] = useState(() => daysFromToday(0));
+  const [endDate, setEndDate] = useState(() => daysFromToday(365));
   const [summary, setSummary] = useState('');
 
   // Expense form
@@ -102,10 +103,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
     if (!user || !selectedProject || !expTitle.trim() || !expAmount) return;
     setSubmitting(true);
     try {
-      await addProjectExpense(selectedProject.id, user.uid, selectedProject.spentBudget, {
+      await addProjectExpense(selectedProject.id, user.uid, {
         category: expCategory,
         title: expTitle,
-        invoiceNumber: expInvoice || `FV/2026/${Math.floor(100 + Math.random() * 900)}`,
+        invoiceNumber: expInvoice || `FV/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
         amount: Number(expAmount),
       });
       setExpTitle('');
@@ -119,9 +120,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
     }
   };
 
-  const handleApproveExpense = async (expenseId: string, status: 'approved' | 'rejected') => {
+  const handleApproveExpense = async (expense: ProjectExpense, status: 'approved' | 'rejected') => {
     if (!selectedProject || !user) return;
-    await updateExpenseStatus(selectedProject.id, expenseId, status);
+    await updateExpenseStatus(selectedProject.id, expense, status);
+    await loadProjects();
     const refreshed = await listProjectExpenses(selectedProject.id, user.uid, isAdmin);
     setExpenses(refreshed);
   };
@@ -134,7 +136,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
       konferencje: 0,
       uslugi: 0,
     };
-    expenses.forEach((exp) => {
+    expenses.filter((exp) => exp.status !== 'rejected').forEach((exp) => {
       totals[exp.category] = (totals[exp.category] || 0) + exp.amount;
     });
     return Object.entries(totals).map(([key, value]) => ({
@@ -484,14 +486,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
                                   <div className="inline-flex items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={() => void handleApproveExpense(exp.id, 'approved')}
+                                      onClick={() => void handleApproveExpense(exp, 'approved')}
                                       className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline"
                                     >
                                       Zatwierdź
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => void handleApproveExpense(exp.id, 'rejected')}
+                                      onClick={() => void handleApproveExpense(exp, 'rejected')}
                                       className="text-red-600 dark:text-red-400 font-medium hover:underline"
                                     >
                                       Odrzuć

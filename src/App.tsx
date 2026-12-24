@@ -26,7 +26,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginView } from './components/LoginView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { sendSmartNotification } from './lib/firestoreService';
+import { grantReminder, sendSmartNotification } from './lib/firestoreService';
 import { AdminDashboard } from './modules/AdminDashboard';
 import { AnalyticsGamificationModule } from './modules/AnalyticsGamificationModule';
 import { CirclesModule } from './modules/CirclesModule';
@@ -160,10 +160,11 @@ const WorkspaceShell: React.FC = () => {
   };
 
   const handleTriggerSmartReminder = async () => {
+    const reminder = grantReminder();
     await sendSmartNotification(
       user.uid,
-      'Inteligentne przypomnienie grantowe',
-      'Zbliża się okno składania wniosków NCN PRELUDIUM 25 oraz MNiSW SKN Tworzą Innowacje. Sprawdź listę kontrolną w Bazie Wiedzy.',
+      reminder.title,
+      reminder.body,
       'grant',
       'high'
     );

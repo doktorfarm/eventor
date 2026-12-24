@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Copy, Download, Languages, Loader2, Mic, MicOff, Upload } from 'lucide-react';
+import { postAi } from '../lib/api';
 
 interface SpeechRecognitionEventLike {
   results: ArrayLike<{
@@ -131,17 +132,11 @@ export const TranscriptionTranslateModule: React.FC = () => {
       }
       const audioBase64 = btoa(binary);
 
-      const res = await fetch('/api/ai/transcribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('transcribe', {
           audioBase64,
           mimeType,
           languageHint: sourceLang,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd transkrypcji audio.');
+        });
       setTranscript((prev) => (prev ? `${prev}\n${data.transcript}` : data.transcript || ''));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się przetranskrybować nagrania.');
@@ -155,13 +150,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
     setError(null);
     setTranslating(true);
     try {
-      const res = await fetch('/api/ai/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: transcript, targetLang }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd tłumaczenia.');
+      const data = await postAi('translate', { text: transcript, targetLang });
       setTranslatedText(data.translatedText || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się przetłumaczyć tekstu.');

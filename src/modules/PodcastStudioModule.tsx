@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Download, Headphones, Loader2, Mic, Play, Radio, Volume2 } from 'lucide-react';
+import { daysFromToday } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { PODCAST_CHANNELS } from '../data/academicCatalog';
 import {
@@ -52,7 +54,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
   const [planTitle, setPlanTitle] = useState('');
   const [planGuest, setPlanGuest] = useState('');
   const [planCategory, setPlanCategory] = useState('AI i Robotyka');
-  const [planDate, setPlanDate] = useState('2027-01-12');
+  const [planDate, setPlanDate] = useState(() => daysFromToday(14));
   const [planDuration, setPlanDuration] = useState('25');
 
   useEffect(() => {
@@ -82,19 +84,13 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
     setAudioUrl(null);
     setGeneratingScript(true);
     try {
-      const res = await fetch('/api/ai/podcast-script', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('podcast-script', {
           articleTitle,
           articleContent,
           hostName,
           guestName,
           language,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Nie udało się wygenerować scenariusza.');
+        });
       setGeneratedTitle(data.episodeTitle || articleTitle);
       setGeneratedSummary(data.summary || '');
       setTurns(Array.isArray(data.turns) ? data.turns : []);
@@ -110,13 +106,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
     setError(null);
     setGeneratingAudio(true);
     try {
-      const res = await fetch('/api/ai/podcast-audio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ turns }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Nie udało się zsyntetyzować nagrania audio.');
+      const data = await postAi('podcast-audio', { turns });
       const binary = atob(data.audioBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) {
@@ -144,7 +134,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
         category: 'Podcast z Artykułu AI',
         sourceArticleTitle: articleTitle,
         scriptText,
-        scheduledDate: new Date().toISOString().slice(0, 10),
+        scheduledDate: daysFromToday(0),
         status: audioUrl ? 'published' : 'scripted',
         durationMinutes: Math.max(3, Math.round(turns.length * 1.2)),
       });
@@ -186,7 +176,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
   };
 
   const handleListenEpisode = async (ep: PodcastEpisode) => {
-    await incrementPodcastPlays(ep.id, ep.playsCount);
+    await incrementPodcastPlays(ep.id);
     await loadData();
   };
 

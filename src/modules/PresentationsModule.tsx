@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Play, Presentation, Square, Timer } from 'lucide-react';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { createPresentation, listPresentations } from '../lib/firestoreService';
 import type { PresentationDeck } from '../types';
@@ -65,13 +66,7 @@ export const PresentationsModule: React.FC = () => {
     setError(null);
     setGeneratingDeck(true);
     try {
-      const res = await fetch('/api/ai/presentation-deck', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, audience, keyFindings }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd generatora slajdów.');
+      const data = await postAi('presentation-deck', { topic, audience, keyFindings });
       setDeckTitle(data.deckTitle || topic);
       setSlides(Array.isArray(data.slides) ? data.slides : []);
       setDefenseQuestions(Array.isArray(data.defenseQuestions) ? data.defenseQuestions : []);
@@ -89,17 +84,11 @@ export const PresentationsModule: React.FC = () => {
     setCoaching(true);
     setIsRehearsing(false);
     try {
-      const res = await fetch('/api/ai/presentation-coach', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('presentation-coach', {
           speechText,
           durationSeconds: Math.max(15, elapsedSec || 60),
           audience,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd oceny wystąpienia.');
+        });
       setCoachFeedback(data.feedback || '');
       setCoachWpm(data.wpm ?? null);
     } catch (err) {

@@ -13,9 +13,9 @@ export const RodoCenterModule: React.FC = () => {
   const { user, profile, privatePii, isAdmin, refreshProfile, logout } = useAuth();
   const [studentIndexNumber, setStudentIndexNumber] = useState(privatePii?.studentIndexNumber || '');
   const [universitySystemId, setUniversitySystemId] = useState(privatePii?.universitySystemId || '');
-  const [consentProcessing, setConsentProcessing] = useState(privatePii?.rodoConsentProcessing ?? true);
-  const [consentNotifications, setConsentNotifications] = useState(privatePii?.rodoConsentNotifications ?? true);
-  const [consentAnalytics, setConsentAnalytics] = useState(privatePii?.rodoConsentAnalytics ?? true);
+  const [consentProcessing, setConsentProcessing] = useState(privatePii?.rodoConsentProcessing ?? false);
+  const [consentNotifications, setConsentNotifications] = useState(privatePii?.rodoConsentNotifications ?? false);
+  const [consentAnalytics, setConsentAnalytics] = useState(privatePii?.rodoConsentAnalytics ?? false);
   const [pushEnabled, setPushEnabled] = useState(privatePii?.pushEnabled ?? false);
   const [preferredLanguage, setPreferredLanguage] = useState<'pl' | 'en' | 'de' | 'fr' | 'es' | 'uk'>(
     privatePii?.preferredLanguage || 'pl'
