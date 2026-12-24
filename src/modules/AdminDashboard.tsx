@@ -162,11 +162,11 @@ export const AdminDashboard: React.FC = () => {
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={circleBudgetChart}>
-                      <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#8390b3" />
-                      <YAxis tick={{ fontSize: 12 }} stroke="#8390b3" />
+                      <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="var(--color-slate-400)" />
+                      <YAxis tick={{ fontSize: 12 }} stroke="var(--color-slate-400)" />
                       <Tooltip />
-                      <Bar dataKey="przyznany" name="Budżet roczny" fill="#b3c0ff" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="wydany" name="Wydatkowano" fill="#2b45e6" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="przyznany" name="Budżet roczny" fill="var(--color-blue-300)" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="wydany" name="Wydatkowano" fill="var(--color-blue-600)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

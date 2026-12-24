@@ -382,10 +382,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
                   <div className="h-44 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData}>
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#8390b3" />
-                        <YAxis tick={{ fontSize: 11 }} stroke="#8390b3" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="var(--color-slate-400)" />
+                        <YAxis tick={{ fontSize: 11 }} stroke="var(--color-slate-400)" />
                         <Tooltip />
-                        <Bar dataKey="kwota" fill="#2b45e6" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="kwota" fill="var(--color-blue-600)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
