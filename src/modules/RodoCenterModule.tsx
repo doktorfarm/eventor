@@ -8,6 +8,7 @@ import {
   updatePrivateRodoAndSSO,
 } from '../lib/firestoreService';
 import type { AuditLog } from '../types';
+import { getLang, setLang, t, type Lang } from '../lib/i18n';
 
 export const RodoCenterModule: React.FC = () => {
   const { user, profile, privatePii, isAdmin, refreshProfile, logout } = useAuth();
@@ -17,13 +18,15 @@ export const RodoCenterModule: React.FC = () => {
   const [consentNotifications, setConsentNotifications] = useState(privatePii?.rodoConsentNotifications ?? false);
   const [consentAnalytics, setConsentAnalytics] = useState(privatePii?.rodoConsentAnalytics ?? false);
   const [pushEnabled, setPushEnabled] = useState(privatePii?.pushEnabled ?? false);
-  const [preferredLanguage, setPreferredLanguage] = useState<'pl' | 'en' | 'de' | 'fr' | 'es' | 'uk'>(
-    privatePii?.preferredLanguage || 'pl'
-  );
+  const [preferredLanguage, setPreferredLanguage] = useState<Lang>(getLang());
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [confirmErase, setConfirmErase] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // The PL / EN switch at the top changes the same setting.
+  const lang = getLang();
+  useEffect(() => setPreferredLanguage(lang), [lang]);
 
   useEffect(() => {
     if (privatePii) {
@@ -33,7 +36,6 @@ export const RodoCenterModule: React.FC = () => {
       setConsentNotifications(privatePii.rodoConsentNotifications);
       setConsentAnalytics(privatePii.rodoConsentAnalytics);
       setPushEnabled(privatePii.pushEnabled);
-      setPreferredLanguage(privatePii.preferredLanguage);
     }
   }, [privatePii]);
 
@@ -62,9 +64,10 @@ export const RodoCenterModule: React.FC = () => {
         pushEnabled,
         preferredLanguage,
       });
+      await setLang(preferredLanguage);
       await refreshProfile();
       await loadLogs();
-      setSavedNotice('Zapisano ustawienia RODO oraz powiązanie z uczelnianym systemem USOS/CAS.');
+      setSavedNotice(t('Zapisano ustawienia RODO oraz powiązanie z uczelnianym systemem USOS/CAS.'));
     } finally {
       setSaving(false);
     }
@@ -80,16 +83,16 @@ export const RodoCenterModule: React.FC = () => {
       if (granted) {
         await sendSmartNotification(
           user.uid,
-          'Powiadomienia Push Aktywne',
-          'Będziesz otrzymywać inteligentne alerty w czasie rzeczywistym o terminach grantów, rezerwacjach i naborach.',
+          t('Powiadomienia Push Aktywne'),
+          t('Będziesz otrzymywać inteligentne alerty w czasie rzeczywistym o terminach grantów, rezerwacjach i naborach.'),
           'system',
           'high'
         );
       }
       setSavedNotice(
         granted
-          ? 'Powiadomienia push w przeglądarce zostały aktywowane.'
-          : 'Przeglądarka zablokowała uprawnienia powiadomień push.'
+          ? t('Powiadomienia push w przeglądarce zostały aktywowane.')
+          : t('Przeglądarka zablokowała uprawnienia powiadomień push.')
       );
     }
   };
@@ -97,7 +100,7 @@ export const RodoCenterModule: React.FC = () => {
   const handleExportRodoJson = () => {
     const payload = {
       exportedAt: new Date().toISOString(),
-      regulation: 'RODO / GDPR Art. 20 (Prawo do przenoszenia danych)',
+      regulation: t('RODO / GDPR Art. 20 (Prawo do przenoszenia danych)'),
       publicAcademicProfile: profile,
       isolatedPrivateData: privatePii,
       auditTrailCount: auditLogs.length,
@@ -121,10 +124,10 @@ export const RodoCenterModule: React.FC = () => {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          Centrum RODO, Prywatności i Integracji Uczelnianej (USOS / SSO)
+          {t('Centrum RODO, Prywatności i Integracji Uczelnianej (USOS / SSO)')}
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Twoje dane osobowe (e-mail, numer indeksu, zgody) są fizycznie odizolowane w chronionej podkolekcji prywatnej dostępnej wyłącznie dla Ciebie i Inspektora Ochrony Danych / Administratora.
+          {t('Twoje dane osobowe (e-mail, numer indeksu, zgody) są fizycznie odizolowane w chronionej podkolekcji prywatnej dostępnej wyłącznie dla Ciebie i Inspektora Ochrony Danych / Administratora.')}
         </p>
       </div>
 
@@ -142,11 +145,11 @@ export const RodoCenterModule: React.FC = () => {
           <div className="space-y-4">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <University className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-              Integracja z systemem uczelnianym (USOS / CAS / LDAP)
+              {t('Integracja z systemem uczelnianym (USOS / CAS / LDAP)')}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Numer indeksu studenta / pracownika</span>
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Numer indeksu studenta / pracownika')}</span>
                 <input
                   type="text"
                   maxLength={32}
@@ -156,7 +159,7 @@ export const RodoCenterModule: React.FC = () => {
                 />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Identyfikator SSO (USOS / CAS ID)</span>
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Identyfikator SSO (USOS / CAS ID)')}</span>
                 <input
                   type="text"
                   maxLength={64}
@@ -167,20 +170,16 @@ export const RodoCenterModule: React.FC = () => {
               </label>
             </div>
             <label className="block space-y-1.5 max-w-xs">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Preferowany język interfejsu i powiadomień</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Preferowany język interfejsu i powiadomień')}</span>
               <select
                 value={preferredLanguage}
                 onChange={(e) =>
-                  setPreferredLanguage(e.target.value as 'pl' | 'en' | 'de' | 'fr' | 'es' | 'uk')
+                  setPreferredLanguage(e.target.value as Lang)
                 }
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               >
-                <option value="pl">Polski (PL)</option>
+                <option value="pl">{t('Polski (PL)')}</option>
                 <option value="en">English (EN)</option>
-                <option value="de">Deutsch (DE)</option>
-                <option value="fr">Français (FR)</option>
-                <option value="es">Español (ES)</option>
-                <option value="uk">Українська (UK)</option>
               </select>
             </label>
           </div>
@@ -188,7 +187,7 @@ export const RodoCenterModule: React.FC = () => {
           <div className="space-y-3 pt-5 border-t border-slate-100 dark:border-slate-800">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              Zgody na przetwarzanie danych osobowych (RODO)
+              {t('Zgody na przetwarzanie danych osobowych (RODO)')}
             </h2>
             <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
               <input
@@ -198,7 +197,7 @@ export const RodoCenterModule: React.FC = () => {
                 className="mt-1 rounded border-slate-300"
               />
               <span>
-                <strong>Art. 6 ust. 1 lit. a RODO — Ewidencja akademicka:</strong> Wyrażam zgodę na przetwarzanie moich danych w ramach kół naukowych, projektów grantowych i sprawozdawczości dziekanatu.
+                <strong>{t('Art. 6 ust. 1 lit. a RODO — Ewidencja akademicka:')}</strong>{' '}{t('Wyrażam zgodę na przetwarzanie moich danych w ramach kół naukowych, projektów grantowych i sprawozdawczości dziekanatu.')}
               </span>
             </label>
             <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
@@ -209,7 +208,7 @@ export const RodoCenterModule: React.FC = () => {
                 className="mt-1 rounded border-slate-300"
               />
               <span>
-                <strong>Inteligentne powiadomienia push:</strong> Zgoda na otrzymywanie alertów w czasie rzeczywistym o terminach konkursów grantowych, rezerwacjach sal i nowych odcinkach podcastów.
+                <strong>{t('Inteligentne powiadomienia push:')}</strong>{' '}{t('Zgoda na otrzymywanie alertów w czasie rzeczywistym o terminach konkursów grantowych, rezerwacjach sal i nowych odcinkach podcastów.')}
               </span>
             </label>
             <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
@@ -220,7 +219,7 @@ export const RodoCenterModule: React.FC = () => {
                 className="mt-1 rounded border-slate-300"
               />
               <span>
-                <strong>Rekomendacje AI i analityka edukacyjna:</strong> Zgoda na dopasowanie rekomendacji grantów i treści badawczych na podstawie mojej dyscypliny naukowej.
+                <strong>{t('Rekomendacje AI i analityka edukacyjna:')}</strong>{' '}{t('Zgoda na dopasowanie rekomendacji grantów i treści badawczych na podstawie mojej dyscypliny naukowej.')}
               </span>
             </label>
           </div>
@@ -232,14 +231,14 @@ export const RodoCenterModule: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
             >
               <Bell className="w-3.5 h-3.5" />
-              {pushEnabled ? 'Push przeglądarki aktywny (Wyślij test)' : 'Włącz powiadomienia Push'}
+              {pushEnabled ? t('Push przeglądarki aktywny (Wyślij test)') : t('Włącz powiadomienia Push')}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
             >
-              {saving ? 'Zapisywanie...' : 'Zapisz ustawienia RODO'}
+              {saving ? t('Zapisywanie...') : t('Zapisz ustawienia RODO')}
             </button>
           </div>
         </form>
@@ -248,10 +247,10 @@ export const RodoCenterModule: React.FC = () => {
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              Realizacja praw osoby, której dane dotyczą
+              {t('Realizacja praw osoby, której dane dotyczą')}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              Zgodnie z rozporządzeniem RODO (UE) 2016/679 możesz w dowolnym momencie pobrać kopię swoich danych (Art. 20) lub zażądać ich natychmiastowego usunięcia (Art. 17 — prawo do bycia zapomnianym).
+              {t('Zgodnie z rozporządzeniem RODO (UE) 2016/679 możesz w dowolnym momencie pobrać kopię swoich danych (Art. 20) lub zażądać ich natychmiastowego usunięcia (Art. 17 — prawo do bycia zapomnianym).')}
             </p>
             <div className="space-y-3">
               <button
@@ -260,7 +259,7 @@ export const RodoCenterModule: React.FC = () => {
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
               >
                 <Download className="w-4 h-4" />
-                Eksportuj moje dane osobowe (JSON — Art. 20)
+                {t('Eksportuj moje dane osobowe (JSON — Art. 20)')}
               </button>
 
               {!confirmErase ? (
@@ -270,12 +269,12 @@ export const RodoCenterModule: React.FC = () => {
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-full"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Usuń moje dane osobowe (Art. 17 RODO)
+                  {t('Usuń moje dane osobowe (Art. 17 RODO)')}
                 </button>
               ) : (
                 <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 space-y-3">
                   <p className="text-xs text-red-800 dark:text-red-300">
-                    Czy na pewno chcesz trwale usunąć profil i prywatne dane osobowe z AkademiaOS oraz wylogować sesję?
+                    {t('Czy na pewno chcesz trwale usunąć profil i prywatne dane osobowe z AkademiaOS oraz wylogować sesję?')}
                   </p>
                   <div className="flex items-center gap-2">
                     <button
@@ -283,14 +282,14 @@ export const RodoCenterModule: React.FC = () => {
                       onClick={() => void handleEraseAccount()}
                       className="px-3 py-1.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-full"
                     >
-                      Potwierdzam usunięcie
+                      {t('Potwierdzam usunięcie')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmErase(false)}
                       className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
                     >
-                      Anuluj
+                      {t('Anuluj')}
                     </button>
                   </div>
                 </div>
@@ -300,10 +299,10 @@ export const RodoCenterModule: React.FC = () => {
 
           <div className="bg-white dark:bg-card rounded-xl p-6 space-y-3">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              Rejestr operacji RODO ({auditLogs.length})
+              {t('Rejestr operacji RODO (')}{auditLogs.length})
             </h2>
             {auditLogs.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-300">Brak zarejestrowanych zmian zgód RODO.</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Brak zarejestrowanych zmian zgód RODO.')}</p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
                 {auditLogs.map((log) => (

@@ -34,6 +34,7 @@ import type {
   UserPrivatePII,
   UserProfile,
 } from '../types';
+import { t } from './i18n';
 
 function clip(value: string, maxLen: number): string {
   return (value || '').trim().slice(0, maxLen);
@@ -177,8 +178,8 @@ export async function createCircle(
       awardUserXP(ownerId, 60),
       sendSmartNotification(
         ownerId,
-        `Utworzono koło naukowe ${clip(payload.acronym, 20)}`,
-        `Koło „${clip(payload.name, 100)}” zostało zarejestrowane i jest gotowe na nabór członków.`,
+        t('Utworzono koło naukowe {0}', clip(payload.acronym, 20)),
+        t('Koło „{0}” zostało zarejestrowane i jest gotowe na nabór członków.', clip(payload.name, 100)),
         'circle'
       )
     );
@@ -237,8 +238,8 @@ export async function submitCircleApplication(
       awardUserXP(applicantId, 30),
       sendSmartNotification(
         applicantId,
-        'Wysłano zgłoszenie rekrutacyjne',
-        'Twoje zgłoszenie do koła naukowego oczekuje na akceptację opiekuna.',
+        t('Wysłano zgłoszenie rekrutacyjne'),
+        t('Twoje zgłoszenie do koła naukowego oczekuje na akceptację opiekuna.'),
         'circle'
       )
     );
@@ -334,8 +335,8 @@ export async function createProject(
       awardUserXP(ownerId, 80),
       sendSmartNotification(
         ownerId,
-        'Nowy projekt badawczy uruchomiony',
-        `Projekt „${clip(payload.title, 100)}” (${payload.grantProgram}) został dodany do ewidencji budżetowej.`,
+        t('Nowy projekt badawczy uruchomiony'),
+        t('Projekt „{0}” ({1}) został dodany do ewidencji budżetowej.', clip(payload.title, 100), payload.grantProgram),
         'budget'
       )
     );
@@ -425,7 +426,7 @@ export async function updateExpenseStatus(
 }
 
 // --- Room & Equipment Reservations ---
-export async function listReservations(): Promise<ResourceReservation[]> {
+export async function listReservations({ includePast = false } = {}): Promise<ResourceReservation[]> {
   const path = 'reservations';
   try {
     const q = query(
@@ -437,7 +438,7 @@ export async function listReservations(): Promise<ResourceReservation[]> {
     const today = isoDate(new Date());
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceReservation, 'id'>) }))
-      .filter((r) => r.date >= today)
+      .filter((r) => includePast || r.date >= today)
       .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
@@ -505,8 +506,8 @@ export async function createReservation(
       awardUserXP(ownerId, 20),
       sendSmartNotification(
         ownerId,
-        `Potwierdzono rezerwację: ${clip(payload.resourceName, 80)}`,
-        `Termin: ${payload.date}, godz. ${payload.startTime}–${payload.endTime}.`,
+        t('Potwierdzono rezerwację: {0}', clip(t(payload.resourceName), 80)),
+        t('Termin: {0}, godz. {1}–{2}.', payload.date, payload.startTime, payload.endTime),
         'reservation'
       )
     );
@@ -632,8 +633,8 @@ export async function createPodcastEpisode(
       awardUserXP(ownerId, 65),
       sendSmartNotification(
         ownerId,
-        'Zapisano odcinek podcastu naukowego',
-        `Odcinek „${clip(payload.title, 90)}” został dodany do Studia Podcastów AI.`,
+        t('Zapisano odcinek podcastu naukowego'),
+        t('Odcinek „{0}” został dodany do Studia Podcastów AI.', clip(payload.title, 90)),
         'podcast'
       )
     );
@@ -899,13 +900,13 @@ export function grantReminder(): { title: string; body: string } {
   const next = sortGrants(POLISH_AND_EU_GRANTS)[0];
   if (!isGrantOpen(next)) {
     return {
-      title: 'Sprawdź nowe nabory grantowe',
-      body: 'Wszystkie nabory w katalogu są zakończone. Sprawdź terminy na stronach instytucji.',
+      title: t('Sprawdź nowe nabory grantowe'),
+      body: t('Wszystkie nabory w katalogu są zakończone. Sprawdź terminy na stronach instytucji.'),
     };
   }
   return {
-    title: 'Najbliższy nabór grantowy',
-    body: `${next.title}: termin ${next.deadline}. Sprawdź szczegóły w wyszukiwarce grantów.`,
+    title: t('Najbliższy nabór grantowy'),
+    body: t('{0}: termin {1}. Sprawdź szczegóły w wyszukiwarce grantów.', t(next.title), next.deadline),
   };
 }
 
@@ -917,11 +918,11 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
   const c1 = doc(collection(db, 'circles'));
   batch.set(c1, {
     ownerId: uid,
-    name: 'Koło Naukowe Sztucznej Inteligencji i Robotyki',
+    name: t('Koło Naukowe Sztucznej Inteligencji i Robotyki'),
     acronym: 'KNSIR',
-    faculty: 'Wydział Elektroniki i Technik Informacyjnych',
-    supervisor: 'dr hab. inż. Anna Kowalczyk, prof. uczelni',
-    description: 'Zespół realizujący projekty z zakresu robotyki autonomicznej, wizji komputerowej i energooszczędnych modeli edge AI w laboratoriach uczelni.',
+    faculty: t('Wydział Elektroniki i Technik Informacyjnych'),
+    supervisor: t('dr hab. inż. Anna Kowalczyk, prof. uczelni'),
+    description: t('Zespół realizujący projekty z zakresu robotyki autonomicznej, wizji komputerowej i energooszczędnych modeli edge AI w laboratoriach uczelni.'),
     status: 'active',
     annualBudgetPln: 65000,
     spentPln: 28400,
@@ -934,11 +935,11 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
   const c2 = doc(collection(db, 'circles'));
   batch.set(c2, {
     ownerId: uid,
-    name: 'Studenckie Koło Biotechnologii i Bioinformatyki',
+    name: t('Studenckie Koło Biotechnologii i Bioinformatyki'),
     acronym: 'SKBiB',
-    faculty: 'Wydział Biologii i Biotechnologii',
-    supervisor: 'prof. dr hab. Piotr Zieliński',
-    description: 'Interdyscyplinarne badania nad biosensorami diagnostycznymi, sekwencjonowaniem nanoporowym oraz analizą danych genomicznych.',
+    faculty: t('Wydział Biologii i Biotechnologii'),
+    supervisor: t('prof. dr hab. Piotr Zieliński'),
+    description: t('Interdyscyplinarne badania nad biosensorami diagnostycznymi, sekwencjonowaniem nanoporowym oraz analizą danych genomicznych.'),
     status: 'active',
     annualBudgetPln: 48000,
     spentPln: 19250,
@@ -952,16 +953,16 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
   batch.set(p1, {
     ownerId: uid,
     circleId: c1.id,
-    title: 'Autonomiczna inspekcja termowizyjna infrastruktury fotowoltaicznej',
-    grantProgram: 'MNiSW — SKN Tworzą Innowacje',
-    fundingSource: 'Ministerstwo Nauki i Szkolnictwa Wyższego',
+    title: t('Autonomiczna inspekcja termowizyjna infrastruktury fotowoltaicznej'),
+    grantProgram: t('MNiSW — SKN Tworzą Innowacje'),
+    fundingSource: t('Ministerstwo Nauki i Szkolnictwa Wyższego'),
     currency: 'PLN',
     totalBudget: 68500,
     spentBudget: 31200,
     status: 'active',
     startDate: '2026-01-15',
     endDate: '2026-12-30',
-    summary: 'Opracowanie lekkiego bezzałogowego systemu z detekcją anomalii termicznych w czasie rzeczywistym na układach klasy embedded.',
+    summary: t('Opracowanie lekkiego bezzałogowego systemu z detekcją anomalii termicznych w czasie rzeczywistym na układach klasy embedded.'),
     createdAt: now,
     updatedAt: now,
   });
@@ -970,16 +971,16 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
   batch.set(p2, {
     ownerId: uid,
     circleId: c2.id,
-    title: 'Algorytmy uczenia maszynowego w predykcji biomarkerów zapalnych',
+    title: t('Algorytmy uczenia maszynowego w predykcji biomarkerów zapalnych'),
     grantProgram: 'NCN PRELUDIUM 25',
-    fundingSource: 'Narodowe Centrum Nauki',
+    fundingSource: t('Narodowe Centrum Nauki'),
     currency: 'PLN',
     totalBudget: 195000,
     spentBudget: 64800,
     status: 'active',
     startDate: '2026-03-01',
     endDate: '2028-02-28',
-    summary: 'Walidacja wielomodalnych modeli statystycznych na otwartych kohortach klinicznych z zachowaniem prywatności różnicowej.',
+    summary: t('Walidacja wielomodalnych modeli statystycznych na otwartych kohortach klinicznych z zachowaniem prywatności różnicowej.'),
     createdAt: now,
     updatedAt: now,
   });
@@ -995,7 +996,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
     date: daysFromToday(1),
     startTime: '14:00',
     endTime: '17:00',
-    purpose: 'Kalibracja kamery termowizyjnej i testy napędu prototypu.',
+    purpose: t('Kalibracja kamery termowizyjnej i testy napędu prototypu.'),
     status: 'confirmed',
     createdAt: now,
     updatedAt: now,
@@ -1011,7 +1012,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
     doi: '10.1109/ACCESS.2026.3410982',
     type: 'article',
     status: 'published',
-    abstractText: 'We present a 4-bit quantized vision architecture running at 42 FPS on edge modules for aerial photovoltaic micro-crack and hotspot detection with 96.4% precision.',
+    abstractText: t('We present a 4-bit quantized vision architecture running at 42 FPS on edge modules for aerial photovoltaic micro-crack and hotspot detection with 96.4% precision.'),
     openAccess: true,
     createdAt: now,
     updatedAt: now,
@@ -1020,12 +1021,12 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
   const pod1 = doc(collection(db, 'podcasts'));
   batch.set(pod1, {
     ownerId: uid,
-    title: 'Jak zdobyć pierwszy grant NCN PRELUDIUM jeszcze przed doktoratem?',
+    title: t('Jak zdobyć pierwszy grant NCN PRELUDIUM jeszcze przed doktoratem?'),
     hostName: clip(displayName, 80),
     guestName: 'dr hab. Anna Kowalczyk',
-    category: 'Granty i Kariera',
-    sourceArticleTitle: 'Przewodnik oceny wniosków w panelach ST i NZ 2026',
-    scriptText: 'Prowadzący: Witamy w podcaście AkademiaOS. Dziś rozmawiamy o tym, jak młodzi badacze mogą skutecznie zaplanować pierwszy wniosek PRELUDIUM.\nGość: Kluczem jest jasno postawiona hipoteza badawcza i realistyczny plan zarządzania ryzykiem już w opisie skróconym.',
+    category: t('Granty i Kariera'),
+    sourceArticleTitle: t('Przewodnik oceny wniosków w panelach ST i NZ 2026'),
+    scriptText: t('Prowadzący: Witamy w podcaście AkademiaOS. Dziś rozmawiamy o tym, jak młodzi badacze mogą skutecznie zaplanować pierwszy wniosek PRELUDIUM.\nGość: Kluczem jest jasno postawiona hipoteza badawcza i realistyczny plan zarządzania ryzykiem już w opisie skróconym.'),
     scheduledDate: daysFromToday(2),
     status: 'published',
     playsCount: 142,

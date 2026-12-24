@@ -3,7 +3,9 @@ import { FileText, GraduationCap, Mic, Search, ShieldCheck, University } from 'l
 import campusUrl from '../assets/campus.svg';
 import { daysFromToday } from '../lib/dates';
 import { formatDay, RoomPlate, resourceTitle } from './Schedule';
+import { LanguageSwitch } from './LanguageSwitch';
 import { PWAInstallButton } from './PWAComponents';
+import { t } from '../lib/i18n';
 
 const SAMPLE_DAY = [
   { start: '09:00', end: '11:00', room: 'Laboratorium Robotyki i Fotoniki (L-108)', what: 'Testy prototypu, koło robotyki' },
@@ -36,7 +38,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
       setError(
         err instanceof Error
           ? err.message
-          : 'Nie udało się uwierzytelnić przez konto uczelniane / Google SSO.'
+          : t('Nie udało się uwierzytelnić przez konto uczelniane / Google SSO.')
       );
     } finally {
       setLoading(false);
@@ -59,6 +61,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
             AkademiaOS
           </span>
           <div className="flex items-center gap-3 shrink-0">
+            <LanguageSwitch onDark />
             <span className="hidden sm:inline-flex">
               <PWAInstallButton />
             </span>
@@ -68,7 +71,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
               disabled={loading}
               className="px-5 py-2.5 text-sm font-semibold bg-white text-blue-800 hover:bg-blue-100 disabled:opacity-60 rounded-full whitespace-nowrap"
             >
-              {loading ? 'Logowanie...' : 'Zaloguj się'}
+              {loading ? t('Logowanie...') : t('Zaloguj się')}
             </button>
           </div>
         </header>
@@ -76,10 +79,10 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
         <main className="flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           <div className="space-y-6">
             <h1 className="text-[2rem] sm:text-5xl lg:text-[3.4rem] font-extrabold leading-[1.06]">
-              Twoje koło naukowe w jednym miejscu.
+              {t('Twoje koło naukowe w jednym miejscu.')}
             </h1>
             <p className="text-lg text-blue-100 leading-relaxed max-w-md">
-              Rezerwuj sale i sprzęt, prowadź projekty i budżety, szukaj grantów i przygotuj raport dla dziekanatu.
+              {t('Rezerwuj sale i sprzęt, prowadź projekty i budżety, szukaj grantów i przygotuj raport dla dziekanatu.')}
             </p>
             {error && (
               <div role="alert" className="p-3.5 text-sm text-red-800 bg-red-50 rounded-lg max-w-md">
@@ -93,15 +96,15 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
               className="inline-flex items-center gap-2.5 px-6 py-3.5 font-semibold bg-white text-blue-800 hover:bg-blue-100 disabled:opacity-60 rounded-full"
             >
               <University className="w-5 h-5" />
-              {loading ? 'Logowanie...' : 'Zaloguj się kontem Google'}
+              {loading ? t('Logowanie...') : t('Zaloguj się kontem Google')}
             </button>
           </div>
 
-          <section className="bg-white dark:bg-card text-slate-900 dark:text-white rounded-[32px] p-5 sm:p-6" aria-label="Przykładowy plan dnia">
+          <section className="bg-white dark:bg-card text-slate-900 dark:text-white rounded-[32px] p-5 sm:p-6" aria-label={t('Przykładowy plan dnia')}>
             <div className="flex items-center justify-between gap-3 pb-3">
               <h2 className="text-lg font-bold">{formatDay(daysFromToday(0))}</h2>
               <span className="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 dark:bg-slate-800 text-blue-800 dark:text-blue-300">
-                Przykład
+                {t('Przykład')}
               </span>
             </div>
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -114,7 +117,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
                   <RoomPlate name={s.room} />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold truncate">{resourceTitle(s.room).split(' (')[0]}</span>
-                    <span className="block text-sm text-slate-500 dark:text-slate-300 truncate">{s.what}</span>
+                    <span className="block text-sm text-slate-500 dark:text-slate-300 truncate">{t(s.what)}</span>
                   </span>
                 </li>
               ))}
@@ -127,8 +130,8 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
         {FEATURES.map(({ icon: Icon, title, text }) => (
           <div key={title} className="bg-white dark:bg-card rounded-xl p-6 space-y-2">
             <Icon className="w-5 h-5 text-blue-700 dark:text-blue-300" />
-            <h2 className="text-base font-bold">{title}</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{text}</p>
+            <h2 className="text-base font-bold">{t(title)}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{t(text)}</p>
           </div>
         ))}
       </section>

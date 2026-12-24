@@ -16,6 +16,7 @@ import {
   listSubscriptions,
 } from '../lib/firestoreService';
 import type { PodcastEpisode, PodcastSubscription, UserProfile } from '../types';
+import { t } from '../lib/i18n';
 
 export const AnalyticsGamificationModule: React.FC = () => {
   const { user, profile } = useAuth();
@@ -58,18 +59,18 @@ export const AnalyticsGamificationModule: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            Analityka Prowadzących i Słuchaczy oraz Grywalizacja
+            {t('Analityka Prowadzących i Słuchaczy oraz Grywalizacja')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Statystyki odsłuchań i zaangażowania dla twórców naukowych, postępy słuchacza oraz ranking i odznaki społeczności akademickiej.
+            {t('Statystyki odsłuchań i zaangażowania dla twórców naukowych, postępy słuchacza oraz ranking i odznaki społeczności akademickiej.')}
           </p>
         </div>
 
         <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
           {[
-            { id: 'host', label: 'Analityka prowadzącego' },
-            { id: 'listener', label: 'Analityka słuchacza' },
-            { id: 'gamification', label: 'Grywalizacja i ranking' },
+            { id: 'host', label: t('Analityka prowadzącego') },
+            { id: 'listener', label: t('Analityka słuchacza') },
+            { id: 'gamification', label: t('Grywalizacja i ranking') },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -92,19 +93,19 @@ export const AnalyticsGamificationModule: React.FC = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500 dark:text-slate-300">Łączna liczba odsłuchań odcinków</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Łączna liczba odsłuchań odcinków')}</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {totalPlays}
               </p>
             </div>
             <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500 dark:text-slate-300">Opublikowane / zaplanowane odcinki</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Opublikowane / zaplanowane odcinki')}</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {episodes.length}
               </p>
             </div>
             <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500 dark:text-slate-300">Łączny czas wyprodukowanych treści</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Łączny czas wyprodukowanych treści')}</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
                 {totalMinutes} min
               </p>
@@ -115,19 +116,19 @@ export const AnalyticsGamificationModule: React.FC = () => {
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-blue-700 dark:text-blue-400" />
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                Odsłuchania wg odcinków
+                {t('Odsłuchania wg odcinków')}
               </h2>
             </div>
             {hostChartData.length === 0 && (
-              <p className="text-sm text-slate-500 dark:text-slate-300">Wykres pojawi się po dodaniu pierwszego odcinka.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-300">{t('Wykres pojawi się po dodaniu pierwszego odcinka.')}</p>
             )}
             <div className={hostChartData.length === 0 ? 'hidden' : 'h-64 w-full'}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={hostChartData}>
-                  <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="var(--color-slate-400)" />
-                  <YAxis tick={{ fontSize: 12 }} stroke="var(--color-slate-400)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#8390b3" />
+                  <YAxis tick={{ fontSize: 12 }} stroke="#8390b3" />
                   <Tooltip />
-                  <Bar dataKey="odsluchania" name="Odsłuchania" fill="var(--color-blue-600)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="odsluchania" name={t('Odsłuchania')} fill="#2b45e6" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -140,21 +141,21 @@ export const AnalyticsGamificationModule: React.FC = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500 dark:text-slate-300">Aktywne subskrypcje kanałów</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Aktywne subskrypcje kanałów')}</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {activeSubsCount}
               </p>
             </div>
             <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500 dark:text-slate-300">Dostępne materiały audio</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Dostępne materiały audio')}</p>
               <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
                 {totalMinutes} min
               </p>
             </div>
             <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-              <p className="text-xs text-slate-500 dark:text-slate-300">Główny obszar tematyczny</p>
+              <p className="text-xs text-slate-500 dark:text-slate-300">{t('Główny obszar tematyczny')}</p>
               <p className="text-base font-semibold text-slate-900 dark:text-white truncate">
-                {profile?.faculty || 'Nauki Techniczne'}
+                {t(profile?.faculty || '') || t('Nauki Techniczne')}
               </p>
             </div>
           </div>
@@ -168,14 +169,14 @@ export const AnalyticsGamificationModule: React.FC = () => {
           <section className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-300">Twój status w społeczności akademickiej</p>
+                <p className="text-xs text-slate-500 dark:text-slate-300">{t('Twój status w społeczności akademickiej')}</p>
                 <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                  Poziom {userLevel} · {profile?.displayName}
+                  {t('Poziom')}{' '}{userLevel} · {profile?.displayName}
                 </h2>
               </div>
               <div className="sm:text-right font-mono tabular-nums">
                 <p className="text-lg font-bold text-blue-700 dark:text-blue-400">{userXp} XP</p>
-                <p className="text-xs text-slate-500 dark:text-slate-300">Następny poziom: {nextLevelXp} XP</p>
+                <p className="text-xs text-slate-500 dark:text-slate-300">{t('Następny poziom:')}{' '}{nextLevelXp} XP</p>
               </div>
             </div>
             <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
@@ -185,7 +186,7 @@ export const AnalyticsGamificationModule: React.FC = () => {
               />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-300">
-              Zdobywasz punkty XP za rejestrację kół (+60), projekty grantowe (+80), publikacje (+70), podcasty AI (+65), prezentacje (+55), raporty dla dziekanatu (+50) oraz aktywność grantową (+35).
+              {t('Zdobywasz punkty XP za rejestrację kół (+60), projekty grantowe (+80), publikacje (+70), podcasty AI (+65), prezentacje (+55), raporty dla dziekanatu (+50) oraz aktywność grantową (+35).')}
             </p>
           </section>
 
@@ -193,7 +194,7 @@ export const AnalyticsGamificationModule: React.FC = () => {
           <section className="space-y-4">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <Award className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-              Odznaki badawcze i społecznościowe
+              {t('Odznaki badawcze i społecznościowe')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {GAMIFICATION_BADGES.map((badge) => {
@@ -209,18 +210,18 @@ export const AnalyticsGamificationModule: React.FC = () => {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                        {badge.title}
+                        {t(badge.title)}
                       </h3>
                       <span
                         className={`text-xs font-mono tabular-nums ${
                           unlocked ? 'text-emerald-700 dark:text-emerald-400 font-medium' : 'text-slate-400'
                         }`}
                       >
-                        {unlocked ? 'Zdobyta' : `Wymaga ${badge.minXp} XP`}
+                        {unlocked ? t('Zdobyta') : t('Wymaga {0} XP', badge.minXp)}
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {badge.description}
+                      {t(badge.description)}
                     </p>
                   </div>
                 );
@@ -233,18 +234,18 @@ export const AnalyticsGamificationModule: React.FC = () => {
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
               <Trophy className="w-4 h-4 text-blue-700 dark:text-blue-400" />
               <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                Ranking aktywności naukowej uczelni
+                {t('Ranking aktywności naukowej uczelni')}
               </h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-slate-500 dark:text-slate-300 border-b border-slate-100 dark:border-slate-800">
-                    <th className="py-3 px-6 font-medium">Pozycja</th>
-                    <th className="py-3 px-4 font-medium">Badacz / Student</th>
-                    <th className="py-3 px-4 font-medium">Wydział</th>
-                    <th className="py-3 px-4 font-medium text-right">Poziom</th>
-                    <th className="py-3 px-6 font-medium text-right">Punkty XP</th>
+                    <th className="py-3 px-6 font-medium">{t('Pozycja')}</th>
+                    <th className="py-3 px-4 font-medium">{t('Badacz / Student')}</th>
+                    <th className="py-3 px-4 font-medium">{t('Wydział')}</th>
+                    <th className="py-3 px-4 font-medium text-right">{t('Poziom')}</th>
+                    <th className="py-3 px-6 font-medium text-right">{t('Punkty XP')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -256,10 +257,10 @@ export const AnalyticsGamificationModule: React.FC = () => {
                         {member.displayName}
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
-                        {member.faculty}
+                        {t(member.faculty)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                        Poz. {member.level}
+                        {t('Poz.')}{' '}{member.level}
                       </td>
                       <td className="py-3 px-6 text-right font-mono tabular-nums font-semibold text-blue-700 dark:text-blue-400">
                         {member.xp} XP

@@ -5,6 +5,7 @@ import {
   BookMarked,
   BookOpen,
   Calendar,
+  CalendarDays,
   FileText,
   GraduationCap,
   Languages,
@@ -24,15 +25,18 @@ import {
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ErrorToast } from './components/ErrorToast';
+import { LanguageSwitch } from './components/LanguageSwitch';
 import { LoginView } from './components/LoginView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
 import type { ModuleId } from './types';
+import { t, useLang } from './lib/i18n';
 
 // Each module loads when it is first opened.
 const AdminDashboard = lazy(() => import('./modules/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const AnalyticsGamificationModule = lazy(() => import('./modules/AnalyticsGamificationModule').then((m) => ({ default: m.AnalyticsGamificationModule })));
+const CalendarModule = lazy(() => import('./modules/CalendarModule').then((m) => ({ default: m.CalendarModule })));
 const CirclesModule = lazy(() => import('./modules/CirclesModule').then((m) => ({ default: m.CirclesModule })));
 const DeaneryReportsModule = lazy(() => import('./modules/DeaneryReportsModule').then((m) => ({ default: m.DeaneryReportsModule })));
 const GrantsExplorerModule = lazy(() => import('./modules/GrantsExplorerModule').then((m) => ({ default: m.GrantsExplorerModule })));
@@ -56,6 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Pulpity',
     items: [
       { id: 'researcher-dashboard', label: 'Pulpit Naukowca', icon: LayoutDashboard },
+      { id: 'calendar', label: 'Kalendarz', icon: CalendarDays },
       { id: 'admin-dashboard', label: 'Panel Administratora', icon: ShieldEllipsis, adminOnly: true },
     ],
   },
@@ -91,6 +96,7 @@ const NAV_GROUPS: NavGroup[] = [
 const MODULE_TITLES: Record<ModuleId, string> = {
   'researcher-dashboard': 'Pulpit Naukowca',
   'admin-dashboard': 'Panel Administratora',
+  calendar: 'Kalendarz',
   circles: 'Koła Naukowe i Nabór',
   'projects-budgets': 'Projekty i Budżety Grantowe',
   reservations: 'Rezerwacje Sal i Sprzętu',
@@ -106,6 +112,7 @@ const MODULE_TITLES: Record<ModuleId, string> = {
 };
 
 const WorkspaceShell: React.FC = () => {
+  useLang();
   const {
     user,
     authReady,
@@ -125,6 +132,7 @@ const WorkspaceShell: React.FC = () => {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('akademia_theme') === 'dark';
   });
+  const [bookingDate, setBookingDate] = useState<string | undefined>();
   const [podcastPrefill, setPodcastPrefill] = useState<{ title: string; content: string } | null>(null);
 
   useEffect(() => {
@@ -142,7 +150,7 @@ const WorkspaceShell: React.FC = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-950">
         <div className="text-sm text-slate-600 dark:text-slate-300">
-          Inicjalizacja sesji uczelnianej AkademiaOS...
+          {t('Inicjalizacja sesji uczelnianej AkademiaOS...')}
         </div>
       </div>
     );
@@ -162,6 +170,16 @@ const WorkspaceShell: React.FC = () => {
     setActiveModule('podcasts');
   };
 
+  const openModule = (module: ModuleId) => {
+    setBookingDate(undefined);
+    setActiveModule(module);
+  };
+
+  const handleBookDay = (date: string) => {
+    setBookingDate(date);
+    setActiveModule('reservations');
+  };
+
   const handleTriggerSmartReminder = async () => {
     const reminder = grantReminder();
     await sendSmartNotification(
@@ -176,24 +194,26 @@ const WorkspaceShell: React.FC = () => {
   const renderModule = () => {
     switch (activeModule) {
       case 'researcher-dashboard':
-        return <ResearcherDashboard onNavigate={setActiveModule} />;
+        return <ResearcherDashboard onNavigate={openModule} />;
       case 'admin-dashboard':
         return <AdminDashboard />;
+      case 'calendar':
+        return <CalendarModule onNavigate={openModule} onBook={handleBookDay} />;
       case 'circles':
         return <CirclesModule />;
       case 'projects-budgets':
         return <ProjectsBudgetsModule />;
       case 'reservations':
-        return <ReservationsModule />;
+        return <ReservationsModule initialDate={bookingDate} />;
       case 'deanery-reports':
         return <DeaneryReportsModule />;
       case 'grants':
-        return <GrantsExplorerModule onNavigate={setActiveModule} />;
+        return <GrantsExplorerModule onNavigate={openModule} />;
       case 'research-publications':
         return (
           <ResearchPublicationsModule
             onSendToPodcast={handleSendToPodcast}
-            onNavigate={setActiveModule}
+            onNavigate={openModule}
           />
         );
       case 'languages-kb':
@@ -209,7 +229,7 @@ const WorkspaceShell: React.FC = () => {
       case 'rodo-center':
         return <RodoCenterModule />;
       default:
-        return <ResearcherDashboard onNavigate={setActiveModule} />;
+        return <ResearcherDashboard onNavigate={openModule} />;
     }
   };
 
@@ -241,7 +261,7 @@ const WorkspaceShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            aria-label="Zamknij menu"
+            aria-label={t('Zamknij menu')}
             className="p-1.5 text-slate-500 dark:text-slate-300 lg:hidden"
           >
             <X className="w-4 h-4" />
@@ -255,7 +275,7 @@ const WorkspaceShell: React.FC = () => {
             return (
               <div key={group.label} className="space-y-1">
                 <p className="px-4 text-xs font-medium text-slate-500 dark:text-slate-300 mb-1.5">
-                  {group.label}
+                  {t(group.label)}
                 </p>
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
@@ -265,7 +285,7 @@ const WorkspaceShell: React.FC = () => {
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        setActiveModule(item.id);
+                        openModule(item.id);
                         setSidebarOpen(false);
                       }}
                       className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm rounded-full transition-colors whitespace-nowrap ${
@@ -275,7 +295,7 @@ const WorkspaceShell: React.FC = () => {
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate">{t(item.label)}</span>
                     </button>
                   );
                 })}
@@ -291,7 +311,7 @@ const WorkspaceShell: React.FC = () => {
               {profile?.displayName || user.displayName}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
-              {isAdmin ? 'Administrator Dziekanatu' : profile?.role === 'student' ? 'Student' : 'Naukowiec'} · {profile?.xp || 0} XP
+              {isAdmin ? t('Administrator Dziekanatu') : profile?.role === 'student' ? 'Student' : t('Naukowiec')} · {profile?.xp || 0} XP
             </p>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -301,7 +321,7 @@ const WorkspaceShell: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full"
             >
               {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              {darkMode ? 'Jasny' : 'Ciemny'}
+              {darkMode ? t('Jasny') : t('Ciemny')}
             </button>
             <button
               type="button"
@@ -309,7 +329,7 @@ const WorkspaceShell: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 rounded-full"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Wyloguj
+              {t('Wyloguj')}
             </button>
           </div>
         </div>
@@ -323,7 +343,7 @@ const WorkspaceShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              aria-label="Otwórz nawigację"
+              aria-label={t('Otwórz nawigację')}
               className="p-2 -ml-2 text-slate-600 dark:text-slate-300 lg:hidden"
             >
               <Menu className="w-5 h-5" />
@@ -332,21 +352,22 @@ const WorkspaceShell: React.FC = () => {
               <span className="text-slate-400 hidden sm:inline whitespace-nowrap">AkademiaOS</span>
               <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">/</span>
               <span className="font-display font-semibold text-slate-900 dark:text-white truncate">
-                {MODULE_TITLES[activeModule]}
+                {t(MODULE_TITLES[activeModule])}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <PWAInstallButton />
+            <LanguageSwitch />
             <button
               type="button"
               onClick={() => setNotifOpen((o) => !o)}
-              aria-label="Powiadomienia push"
+              aria-label={t('Powiadomienia push')}
               className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-card hover:bg-blue-100 dark:hover:bg-slate-800 rounded-full whitespace-nowrap shrink-0"
             >
               <Bell className="w-4 h-4" />
-              <span className="hidden sm:inline">Powiadomienia</span>
+              <span className="hidden sm:inline">{t('Powiadomienia')}</span>
               {unreadCount > 0 && (
                 <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
                   ({unreadCount})
@@ -358,7 +379,7 @@ const WorkspaceShell: React.FC = () => {
 
         {/* Main Viewport */}
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-10">
-          <Suspense fallback={<p className="text-sm text-slate-500 dark:text-slate-300">Wczytywanie modułu...</p>}>
+          <Suspense fallback={<p className="text-sm text-slate-500 dark:text-slate-300">{t('Wczytywanie modułu...')}</p>}>
             {renderModule()}
           </Suspense>
         </main>
@@ -371,14 +392,14 @@ const WorkspaceShell: React.FC = () => {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                  Powiadomienia Push w Czasie Rzeczywistym
+                  {t('Powiadomienia Push w Czasie Rzeczywistym')}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-300">Synchronizacja na żywo z Firestore</p>
+                <p className="text-xs text-slate-500 dark:text-slate-300">{t('Synchronizacja na żywo z Firestore')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setNotifOpen(false)}
-                aria-label="Zamknij panel powiadomień"
+                aria-label={t('Zamknij panel powiadomień')}
                 className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
@@ -391,7 +412,7 @@ const WorkspaceShell: React.FC = () => {
                 onClick={() => void handleTriggerSmartReminder()}
                 className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
               >
-                + Wyślij inteligentny alert grantowy
+                {t('+ Wyślij inteligentny alert grantowy')}
               </button>
               <button
                 type="button"
@@ -401,14 +422,14 @@ const WorkspaceShell: React.FC = () => {
                 }}
                 className="text-xs text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               >
-                Ustawienia Push
+                {t('Ustawienia Push')}
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
               {notifications.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-300">
-                  Brak nowych powiadomień. Aktywności w kołach, grantach i rezerwacjach pojawią się tutaj automatycznie.
+                  {t('Brak nowych powiadomień. Aktywności w kołach, grantach i rezerwacjach pojawią się tutaj automatycznie.')}
                 </div>
               ) : (
                 notifications.map((n) => (
@@ -426,13 +447,13 @@ const WorkspaceShell: React.FC = () => {
                           onClick={() => void markNotificationRead(n.id)}
                           className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0"
                         >
-                          Oznacz
+                          {t('Oznacz')}
                         </button>
                       )}
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{n.body}</p>
                     <p className="text-xs text-slate-400 font-mono">
-                      Kategoria: {n.category} · Priorytet: {n.priority === 'high' ? 'Wysoki' : 'Standardowy'}
+                      {t('Kategoria:')}{' '}{t(n.category)}{' '}{t('· Priorytet:')}{' '}{n.priority === 'high' ? t('Wysoki') : t('Standardowy')}
                     </p>
                   </div>
                 ))

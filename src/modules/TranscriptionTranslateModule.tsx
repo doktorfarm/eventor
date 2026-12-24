@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Copy, Download, Languages, Loader2, Mic, MicOff, Upload } from 'lucide-react';
 import { postAi } from '../lib/api';
+import { t } from '../lib/i18n';
 
 interface SpeechRecognitionEventLike {
   results: ArrayLike<{
@@ -50,7 +51,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
       (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
 
     if (!SpeechCtor) {
-      setError('Twoja przeglądarka nie wspiera natywnego rozpoznawania mowy na żywo — użyj przycisku „Nagraj do Gemini Transcribe” lub wgraj plik audio.');
+      setError(t('Twoja przeglądarka nie wspiera natywnego rozpoznawania mowy na żywo — użyj przycisku „Nagraj do Gemini Transcribe” lub wgraj plik audio.'));
       return;
     }
 
@@ -73,7 +74,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
       setTranscript(`${finalBuffer}${interim}`.trim());
     };
     recognition.onerror = (e) => {
-      setError(`Błąd mikrofonu (${e.error}). Sprawdź uprawnienia przeglądarki.`);
+      setError(t('Błąd mikrofonu ({0}). Sprawdź uprawnienia przeglądarki.', e.error));
       setIsListening(false);
     };
     recognition.onend = () => {
@@ -110,7 +111,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
       recorder.start();
       setIsRecordingFile(true);
     } catch {
-      setError('Brak dostępu do mikrofonu. Zezwól przeglądarce na użycie mikrofonu lub wgraj plik audio.');
+      setError(t('Brak dostępu do mikrofonu. Zezwól przeglądarce na użycie mikrofonu lub wgraj plik audio.'));
     }
   };
 
@@ -139,7 +140,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
         });
       setTranscript((prev) => (prev ? `${prev}\n${data.transcript}` : data.transcript || ''));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przetranskrybować nagrania.');
+      setError(err instanceof Error ? err.message : t('Nie udało się przetranskrybować nagrania.'));
     } finally {
       setTranscribingAudio(false);
     }
@@ -153,14 +154,14 @@ export const TranscriptionTranslateModule: React.FC = () => {
       const data = await postAi('translate', { text: transcript, targetLang });
       setTranslatedText(data.translatedText || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się przetłumaczyć tekstu.');
+      setError(err instanceof Error ? err.message : t('Nie udało się przetłumaczyć tekstu.'));
     } finally {
       setTranslating(false);
     }
   };
 
   const exportBilingual = () => {
-    const content = `TRANSKRYPCJA (${sourceLang}):\n${transcript}\n\nTŁUMACZENIE (${targetLang}):\n${translatedText}`;
+    const content = t('TRANSKRYPCJA ({0}):\n{1}\n\nTŁUMACZENIE ({2}):\n{3}', sourceLang, transcript, targetLang, translatedText);
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -174,10 +175,10 @@ export const TranscriptionTranslateModule: React.FC = () => {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          Transkrypcja na Żywo i Automatyczne Tłumaczenia Akademickie
+          {t('Transkrypcja na Żywo i Automatyczne Tłumaczenia Akademickie')}
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Dyktuj wykłady, seminaria i wywiady na żywo, transkrybuj pliki audio za pomocą modelu Gemini Transcribe oraz tłumacz terminologię naukową na 6 języków.
+          {t('Dyktuj wykłady, seminaria i wywiady na żywo, transkrybuj pliki audio za pomocą modelu Gemini Transcribe oraz tłumacz terminologię naukową na 6 języków.')}
         </p>
       </div>
 
@@ -193,12 +194,12 @@ export const TranscriptionTranslateModule: React.FC = () => {
           <select
             value={sourceLang}
             onChange={(e) => setSourceLang(e.target.value as 'pl-PL' | 'en-US' | 'de-DE')}
-            aria-label="Język mowy"
+            aria-label={t('Język mowy')}
             className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
           >
-            <option value="pl-PL">Mowa: Polski (PL)</option>
-            <option value="en-US">Mowa: English (EN)</option>
-            <option value="de-DE">Mowa: Deutsch (DE)</option>
+            <option value="pl-PL">{t('Mowa: Polski (PL)')}</option>
+            <option value="en-US">{t('Mowa: English (EN)')}</option>
+            <option value="de-DE">{t('Mowa: Deutsch (DE)')}</option>
           </select>
 
           <button
@@ -211,7 +212,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
             }`}
           >
             {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            {isListening ? 'Zatrzymaj transkrypcję na żywo' : 'Transkrypcja na żywo (Mikrofon)'}
+            {isListening ? t('Zatrzymaj transkrypcję na żywo') : t('Transkrypcja na żywo (Mikrofon)')}
           </button>
 
           <button
@@ -226,15 +227,15 @@ export const TranscriptionTranslateModule: React.FC = () => {
           >
             {transcribingAudio ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mic className="w-3.5 h-3.5" />}
             {isRecordingFile
-              ? 'Zakończ i wyślij do Gemini AI'
+              ? t('Zakończ i wyślij do Gemini AI')
               : transcribingAudio
-                ? 'Transkrybowanie...'
-                : 'Nagraj klip do Gemini AI'}
+                ? t('Transkrybowanie...')
+                : t('Nagraj klip do Gemini AI')}
           </button>
 
           <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg cursor-pointer whitespace-nowrap">
             <Upload className="w-3.5 h-3.5" />
-            Wgraj audio (MP3/WAV)
+            {t('Wgraj audio (MP3/WAV)')}
             <input
               type="file"
               accept="audio/*"
@@ -248,15 +249,15 @@ export const TranscriptionTranslateModule: React.FC = () => {
           <select
             value={targetLang}
             onChange={(e) => setTargetLang(e.target.value)}
-            aria-label="Język docelowy tłumaczenia"
+            aria-label={t('Język docelowy tłumaczenia')}
             className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
           >
-            <option value="English">Tłumacz na: Angielski (EN)</option>
-            <option value="Polish">Tłumacz na: Polski (PL)</option>
-            <option value="German">Tłumacz na: Niemiecki (DE)</option>
-            <option value="French">Tłumacz na: Francuski (FR)</option>
-            <option value="Spanish">Tłumacz na: Hiszpański (ES)</option>
-            <option value="Ukrainian">Tłumacz na: Ukraiński (UK)</option>
+            <option value="English">{t('Tłumacz na: Angielski (EN)')}</option>
+            <option value="Polish">{t('Tłumacz na: Polski (PL)')}</option>
+            <option value="German">{t('Tłumacz na: Niemiecki (DE)')}</option>
+            <option value="French">{t('Tłumacz na: Francuski (FR)')}</option>
+            <option value="Spanish">{t('Tłumacz na: Hiszpański (ES)')}</option>
+            <option value="Ukrainian">{t('Tłumacz na: Ukraiński (UK)')}</option>
           </select>
 
           <button
@@ -266,7 +267,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full disabled:opacity-50 whitespace-nowrap"
           >
             {translating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
-            Przetłumacz
+            {t('Przetłumacz')}
           </button>
         </div>
       </div>
@@ -276,17 +277,17 @@ export const TranscriptionTranslateModule: React.FC = () => {
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              Tekst źródłowy / Transkrypcja na żywo
+              {t('Tekst źródłowy / Transkrypcja na żywo')}
             </h2>
             <span className="text-xs font-mono text-slate-500 dark:text-slate-300">
-              {transcript.split(/\s+/).filter(Boolean).length} słów
+              {transcript.split(/\s+/).filter(Boolean).length}{' '}{t('słów')}
             </span>
           </div>
           <textarea
             rows={12}
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
-            placeholder="Rozpocznij dyktowanie na żywo, wgraj nagranie wykładu lub wklej dowolny abstrakt do tłumaczenia..."
+            placeholder={t('Rozpocznij dyktowanie na żywo, wgraj nagranie wykładu lub wklej dowolny abstrakt do tłumaczenia...')}
             className="w-full px-3.5 py-3 text-sm leading-relaxed rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
           />
         </div>
@@ -294,7 +295,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              Automatyczne tłumaczenie ({targetLang})
+              {t('Automatyczne tłumaczenie (')}{targetLang})
             </h2>
             <div className="flex items-center gap-3">
               {translatedText && (
@@ -309,7 +310,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
                     className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900"
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    {copied ? 'Skopiowano' : 'Kopiuj'}
+                    {copied ? t('Skopiowano') : t('Kopiuj')}
                   </button>
                   <button
                     type="button"
@@ -317,7 +318,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
                     className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Eksport TXT
+                    {t('Eksport TXT')}
                   </button>
                 </>
               )}
@@ -327,7 +328,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
             rows={12}
             readOnly
             value={translatedText}
-            placeholder="Tutaj pojawi się przetłumaczony tekst akademicki z zachowaniem terminologii..."
+            placeholder={t('Tutaj pojawi się przetłumaczony tekst akademicki z zachowaniem terminologii...')}
             className="w-full px-3.5 py-3 text-sm leading-relaxed rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
           />
         </div>

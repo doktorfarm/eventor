@@ -29,6 +29,12 @@ function sanitizeText(value: unknown, maxLen = 6000): string {
   return value.trim().slice(0, maxLen);
 }
 
+/** The prompts ask for Polish; people who use the English interface get English. */
+function answerIn(req: express.Request, instruction: string): string {
+  if (req.body?.uiLanguage !== 'en') return instruction;
+  return `${instruction}\n\nThe user works in English. Write the whole answer, including headings and explanations, in English, even where the instructions above or below ask for Polish.`;
+}
+
 function handleAiError(res: express.Response, err: unknown, fallbackLabel: string) {
   const message = err instanceof Error ? err.message : String(err);
   console.error(`[AI Route Error] ${fallbackLabel}:`, message);
@@ -74,7 +80,7 @@ async function createServer() {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'Jesteś doświadczonym koordynatorem ds. nauki w polskim dziekanacie uczelni wyższej. Piszesz oficjalne, zwięzłe, merytoryczne sprawozdania z działalności kół naukowych po polsku w przejrzystej strukturze sekcji (bez zbędnych wstępów i bez komentarzy metatekstowych).',
+          answerIn(req, 'Jesteś doświadczonym koordynatorem ds. nauki w polskim dziekanacie uczelni wyższej. Piszesz oficjalne, zwięzłe, merytoryczne sprawozdania z działalności kół naukowych po polsku w przejrzystej strukturze sekcji (bez zbędnych wstępów i bez komentarzy metatekstowych).'),
         input: `Przygotuj oficjalny raport roczny dla Dziekanatu za rok akademicki ${academicYear}.\nJednostka / Koło: ${circleName}\nWydział: ${faculty || 'Wydział Nauk Technicznych i Ścisłych'}\nDane liczbowe i budżetowe:\n${metrics}\nKluczowe osiągnięcia:\n${highlights || 'Realizacja projektów badawczych, udział w konferencjach i nabór nowych członków.'}\n\nUwzględnij sekcje: 1. Podsumowanie zarządcze, 2. Realizacja projektów i grantów, 3. Rozliczenie budżetu i gospodarność, 4. Aktywność publikacyjna i konferencyjna, 5. Rekomendacje na kolejny semestr.`,
         store: false,
       });
@@ -105,7 +111,7 @@ async function createServer() {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'Jesteś ekspertem ds. pozyskiwania grantów naukowych w Polsce i Unii Europejskiej. Odpowiadasz konkretnie, rzeczowo, wyłącznie po polsku.',
+          answerIn(req, 'Jesteś ekspertem ds. pozyskiwania grantów naukowych w Polsce i Unii Europejskiej. Odpowiadasz konkretnie, rzeczowo, wyłącznie po polsku.'),
         input: prompt,
         store: false,
       });
@@ -251,7 +257,7 @@ async function createServer() {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'Jesteś trenerem wystąpień naukowych i konferencyjnych. Tworzysz klarowne, strukturalne prezentacje badawcze po polsku. Zwróć wyłącznie JSON.',
+          answerIn(req, 'Jesteś trenerem wystąpień naukowych i konferencyjnych. Tworzysz klarowne, strukturalne prezentacje badawcze po polsku. Zwróć wyłącznie JSON.'),
         input: `Zaprojektuj 6-slajdową prezentację naukową.\nTemat: ${topic}\nOdbiorcy: ${audience}\nKluczowe wyniki / tezy:\n${keyFindings || 'Przedstaw problem badawczy, metodologię, wstępne wyniki i wnioski.'}`,
         response_format: {
           type: 'text',
@@ -309,7 +315,7 @@ async function createServer() {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'Jesteś coachem akademickich wystąpień publicznych. Oceniasz jasność wywodu, tempo mówienia, retorykę i przygotowanie do pytań recenzentów. Odpowiadasz zwięźle i konkretnie po polsku.',
+          answerIn(req, 'Jesteś coachem akademickich wystąpień publicznych. Oceniasz jasność wywodu, tempo mówienia, retorykę i przygotowanie do pytań recenzentów. Odpowiadasz zwięźle i konkretnie po polsku.'),
         input: `Przeanalizuj próbę prezentacji naukowej.\nOdbiorcy: ${audience}\nCzas: ${durationSeconds} s, Liczba słów: ${words}, Tempo: ${wpm} słów/min.\nTekst wystąpienia:\n${speechText}\n\nPodaj: 1. Ocenę tempa i klarowności, 2. Mocne strony, 3. Trzy konkretne poprawki zdań, 4. Dwa trudne pytania, jakie może zadać komisja.`,
         store: false,
       });
@@ -400,7 +406,8 @@ async function createServer() {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'Jesteś lektorem akademickich języków obcych specjalizującym się w publikacjach naukowych i wnioskach grantowych.',
+          'Jesteś lektorem akademickich języków obcych specjalizującym się w publikacjach naukowych i wnioskach grantowych.' +
+          (req.body?.uiLanguage === 'en' ? ' Write translations and explanations in English instead of Polish.' : ''),
         input: prompt,
         store: false,
       });
@@ -421,7 +428,7 @@ async function createServer() {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
-          'Tworzysz spersonalizowane rekomendacje naukowe dla użytkowników polskiej platformy uczelnianej. Zwróć wyłącznie poprawny JSON.',
+          answerIn(req, 'Tworzysz spersonalizowane rekomendacje naukowe dla użytkowników polskiej platformy uczelnianej. Zwróć wyłącznie poprawny JSON.'),
         input: `Wygeneruj 4 spersonalizowane rekomendacje treści akademickich (grant, podcast, szkolenie/baza wiedzy, publikacja/konferencja) dla użytkownika:\nWydział: ${faculty}\nRola: ${role}\nZainteresowania i bieżące projekty: ${interests}.`,
         response_format: {
           type: 'text',

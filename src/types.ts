@@ -3,6 +3,7 @@ import type { Timestamp } from 'firebase/firestore';
 export type ModuleId =
   | 'researcher-dashboard'
   | 'admin-dashboard'
+  | 'calendar'
   | 'circles'
   | 'projects-budgets'
   | 'reservations'

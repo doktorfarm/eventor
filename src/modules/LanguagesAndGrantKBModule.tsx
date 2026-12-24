@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BookMarked, Check, Languages, Loader2 } from 'lucide-react';
 import { postAi } from '../lib/api';
 import { GRANT_KNOWLEDGE_BASE, LANGUAGE_FLASHCARDS } from '../data/academicCatalog';
+import { t } from '../lib/i18n';
 
 export const LanguagesAndGrantKBModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'languages' | 'grant-kb'>('languages');
@@ -23,7 +24,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
       const data = await postAi('language-tutor', { targetLanguage, taskType, userText });
       setTutorOutput(data.response || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się uruchomić lektora językowego.');
+      setError(err instanceof Error ? err.message : t('Nie udało się uruchomić lektora językowego.'));
     } finally {
       setLoadingTutor(false);
     }
@@ -36,10 +37,10 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            Nauka Języków Obcych i Baza Wiedzy Grantowej
+            {t('Nauka Języków Obcych i Baza Wiedzy Grantowej')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Akademicki lektor AI dla abstraktów i wystąpień w językach obcych oraz praktyczne szablony pisania wniosków NCN, MNiSW i Horyzont Europa.
+            {t('Akademicki lektor AI dla abstraktów i wystąpień w językach obcych oraz praktyczne szablony pisania wniosków NCN, MNiSW i Horyzont Europa.')}
           </p>
         </div>
 
@@ -54,7 +55,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
             }`}
           >
             <Languages className="w-3.5 h-3.5" />
-            Moduł języków obcych
+            {t('Moduł języków obcych')}
           </button>
           <button
             type="button"
@@ -66,7 +67,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
             }`}
           >
             <BookMarked className="w-3.5 h-3.5" />
-            Baza wiedzy grantowej
+            {t('Baza wiedzy grantowej')}
           </button>
         </div>
       </div>
@@ -76,7 +77,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
           {/* AI Language Tutor */}
           <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              Akademicki Lektor Językowy AI (Abstrakty, Granty, Konferencje)
+              {t('Akademicki Lektor Językowy AI (Abstrakty, Granty, Konferencje)')}
             </h2>
 
             {error && (
@@ -88,27 +89,27 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
             <form onSubmit={handleTutor} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Język docelowy</span>
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Język docelowy')}</span>
                   <select
                     value={targetLanguage}
                     onChange={(e) => setTargetLanguage(e.target.value)}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   >
-                    <option value="English (Academic C1)">Angielski akademicki (C1/C2)</option>
-                    <option value="Deutsch (Wissenschaftssprache)">Niemiecki naukowy (B2/C1)</option>
-                    <option value="Français (Académique)">Francuski akademicki</option>
-                    <option value="Español (Académico)">Hiszpański akademicki</option>
+                    <option value="English (Academic C1)">{t('Angielski akademicki (C1/C2)')}</option>
+                    <option value="Deutsch (Wissenschaftssprache)">{t('Niemiecki naukowy (B2/C1)')}</option>
+                    <option value="Français (Académique)">{t('Francuski akademicki')}</option>
+                    <option value="Español (Académico)">{t('Hiszpański akademicki')}</option>
                   </select>
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Tryb ćwiczenia</span>
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Tryb ćwiczenia')}</span>
                   <select
                     value={taskType}
                     onChange={(e) => setTaskType(e.target.value as 'proofread' | 'vocab')}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   >
-                    <option value="proofread">Korekta stylu naukowego i gramatyki</option>
-                    <option value="vocab">Zestaw akademickich kolokacji dla dziedziny</option>
+                    <option value="proofread">{t('Korekta stylu naukowego i gramatyki')}</option>
+                    <option value="vocab">{t('Zestaw akademickich kolokacji dla dziedziny')}</option>
                   </select>
                 </label>
               </div>
@@ -119,8 +120,8 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                 onChange={(e) => setUserText(e.target.value)}
                 placeholder={
                   taskType === 'proofread'
-                    ? 'Wklej akapit abstraktu lub wniosku w języku obcym do korekty akademickiej...'
-                    : 'Wpisz dziedzinę badań (np. robotyka medyczna, prawo AI, bioinformatyka)...'
+                    ? t('Wklej akapit abstraktu lub wniosku w języku obcym do korekty akademickiej...')
+                    : t('Wpisz dziedzinę badań (np. robotyka medyczna, prawo AI, bioinformatyka)...')
                 }
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
@@ -130,7 +131,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
               >
                 {loadingTutor && <Loader2 className="w-4 h-4 animate-spin" />}
-                {loadingTutor ? 'Opracowywanie materiału...' : 'Uruchom lektora AI'}
+                {loadingTutor ? t('Opracowywanie materiału...') : t('Uruchom lektora AI')}
               </button>
             </form>
 
@@ -144,7 +145,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
           {/* Interactive Academic Flashcards */}
           <section className="space-y-4">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              Fiszki zwrotów akademickich i grantowych (kliknij, aby sprawdzić tłumaczenie)
+              {t('Fiszki zwrotów akademickich i grantowych (kliknij, aby sprawdzić tłumaczenie)')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {LANGUAGE_FLASHCARDS.map((card) => {
@@ -172,7 +173,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                         </p>
                       </div>
                     ) : (
-                      <p className="text-xs text-slate-400">Kliknij, aby odsłonić tłumaczenie i przykład</p>
+                      <p className="text-xs text-slate-400">{t('Kliknij, aby odsłonić tłumaczenie i przykład')}</p>
                     )}
                   </button>
                 );
@@ -196,10 +197,10 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                   }`}
                 >
                   <p className="text-xs text-slate-500 dark:text-slate-300">
-                    {item.category} · {item.readTime} czytania
+                    {t(item.category)} · {item.readTime}{' '}{t('czytania')}
                   </p>
                   <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                    {item.title}
+                    {t(item.title)}
                   </h3>
                 </button>
               );
@@ -210,26 +211,26 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
           <article className="lg:col-span-7 bg-white dark:bg-card rounded-xl p-6 space-y-5">
             <div className="space-y-1 pb-4 border-b border-slate-100 dark:border-slate-800">
               <p className="text-xs text-slate-500 dark:text-slate-300">
-                {activeKb.category} · Czas lektury: {activeKb.readTime}
+                {t(activeKb.category)}{' '}{t('· Czas lektury:')}{' '}{activeKb.readTime}
               </p>
               <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                {activeKb.title}
+                {t(activeKb.title)}
               </h2>
             </div>
 
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              {activeKb.summary}
+              {t(activeKb.summary)}
             </p>
 
             <div className="space-y-3">
               <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                Lista kontrolna przed złożeniem wniosku
+                {t('Lista kontrolna przed złożeniem wniosku')}
               </h3>
               <ul className="space-y-2.5">
                 {activeKb.checklist.map((point, idx) => (
                   <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-300">
                     <Check className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <span>{point}</span>
+                    <span>{t(point)}</span>
                   </li>
                 ))}
               </ul>
