@@ -4,6 +4,7 @@ import { Bell, Download, ShieldCheck, Trash2, University } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   anonymizeAndEraseUserData,
+  getCircleRole,
   listAuditLogs,
   sendSmartNotification,
   updatePrivateRodoAndSSO,
@@ -98,12 +99,14 @@ export const RodoCenterModule: React.FC = () => {
     }
   };
 
-  const handleExportRodoJson = () => {
+  const handleExportRodoJson = async () => {
+    const circleRole = user ? await getCircleRole(user.uid) : null;
     const payload = {
       exportedAt: new Date().toISOString(),
       regulation: t('RODO / GDPR Art. 20 (Prawo do przenoszenia danych)'),
       publicAcademicProfile: profile,
       isolatedPrivateData: privatePii,
+      circleRole,
       auditTrailCount: auditLogs.length,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -249,7 +252,7 @@ export const RodoCenterModule: React.FC = () => {
             <div className="space-y-3">
               <button
                 type="button"
-                onClick={handleExportRodoJson}
+                onClick={() => void handleExportRodoJson()}
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
               >
                 <Download className="w-4 h-4" />

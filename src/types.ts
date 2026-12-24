@@ -21,7 +21,7 @@ export type ModuleId =
 export type UserRole = 'student' | 'researcher' | 'admin';
 
 /** What a person said they do when registering. It never grants rights. */
-export type UserFunction = 'circle_member' | 'circle_board' | 'supervisor' | 'stn' | 'independent';
+export type UserFunction = 'circle_member' | 'supervisor' | 'stn' | 'independent';
 
 export interface Registration {
   displayName: string;
@@ -29,6 +29,22 @@ export interface Registration {
   department: string;
   userFunction: UserFunction;
   circleName: string;
+  circleRole?: CircleRole;
+}
+
+/** `chair` is only a declaration: the chair is the owner of an approved circle account. */
+export type CircleRole = 'member' | 'vice' | 'secretary' | 'treasurer' | 'chair';
+
+/** `/circleRoles/{uid}`: the role a person asks for. The chair of the circle accepts it. */
+export interface CircleRoleRequest {
+  userId: string;
+  userName: string;
+  faculty: string;
+  circleName: string;
+  role: CircleRole;
+  status: 'pending' | 'accepted' | 'rejected';
+  /** Set by the chair who decides. */
+  circleId: string;
 }
 
 export interface UserProfile {
@@ -52,6 +68,8 @@ export interface UserProfile {
 export interface StnMember {
   email: string;
   addedBy: string;
+  /** The STN secretary, who keeps the list. Set by a chief admin. */
+  keeper?: boolean;
   /** Set when the member signs in for the first time. */
   uid?: string;
   createdAt?: Timestamp;

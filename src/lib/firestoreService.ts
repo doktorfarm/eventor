@@ -24,6 +24,7 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
   AuditLog,
   CircleApplication,
+  CircleRoleRequest,
   CirclePage,
   CirclePageContent,
   DeaneryReport,
@@ -375,6 +376,77 @@ export async function decideCircleApplication(
       status,
       updatedAt: serverTimestamp(),
     });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Roles in circles: asked for by the person, accepted by the chair ---
+type CircleRoleDetails = Pick<CircleRoleRequest, 'userName' | 'faculty' | 'circleName' | 'role'>;
+
+export const newCircleRole = (userId: string, details: CircleRoleDetails) => ({
+  ...details,
+  userId,
+  status: 'pending',
+  circleId: '',
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+});
+
+export async function getCircleRole(uid: string): Promise<CircleRoleRequest | null> {
+  try {
+    const snap = await getDoc(doc(db, 'circleRoles', uid));
+    return snap.exists() ? (snap.data() as CircleRoleRequest) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `circleRoles/${uid}`);
+  }
+}
+
+/** A changed role has to be accepted again. */
+export async function askForCircleRole(uid: string, details: CircleRoleDetails) {
+  try {
+    await setDoc(doc(db, 'circleRoles', uid), newCircleRole(uid, details));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `circleRoles/${uid}`);
+  }
+}
+
+export async function listCircleRoles(circle: ScientificCircle): Promise<CircleRoleRequest[]> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'circleRoles'),
+        where('circleName', '==', circle.name),
+        where('status', 'in', ['pending', 'accepted']),
+        limit(200)
+      )
+    );
+    return snap.docs
+      .map((d) => d.data() as CircleRoleRequest)
+      .filter((r) => r.role !== 'chair' && (r.circleId === '' || r.circleId === circle.id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'circleRoles');
+  }
+}
+
+/** Only the chair may do this. Board roles also open the circle's account; losing a role closes it. */
+export async function decideCircleRole(circle: ScientificCircle, request: CircleRoleRequest, accepted: boolean) {
+  const path = `circleRoles/${request.userId}`;
+  const onBoard = accepted && request.role !== 'member';
+  const change = accepted ? 1 : request.status === 'accepted' && circle.membersCount > 1 ? -1 : 0;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'circleRoles', request.userId), {
+      status: accepted ? 'accepted' : 'rejected',
+      circleId: circle.id,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'circles', circle.id), {
+      managerIds: onBoard ? arrayUnion(request.userId) : arrayRemove(request.userId),
+      membersCount: increment(change),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -954,6 +1026,25 @@ export async function addStnMembers(actorId: string, emails: string[]) {
   }
 }
 
+/** Chief admins only: the secretary adds and removes members, but cannot name another secretary. */
+export async function setStnListKeeper(actorId: string, member: StnMember, keeper: boolean) {
+  const path = `stnMembers/${member.email}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'stnMembers', member.email), { keeper });
+    batch.set(doc(collection(db, 'auditLogs')), {
+      actorId,
+      action: 'STN_LIST_KEEPER_CHANGED',
+      resourceType: 'stnMembers',
+      details: `${keeper ? 'Nadano' : 'Odebrano'} prawo prowadzenia listy STN: ${member.uid ?? 'osoba bez konta'}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
 export async function removeStnMember(actorId: string, member: StnMember) {
   const path = 'stnMembers';
   try {
@@ -1036,6 +1127,7 @@ export async function anonymizeAndEraseUserData(uid: string, email?: string | nu
   const path = `users/${uid}`;
   try {
     await recordAuditLog(uid, 'RODO_ERASURE_REQUEST', 'users', 'Użytkownik zażądał usunięcia danych osobowych (Art. 17 RODO).');
+    await deleteDoc(doc(db, 'circleRoles', uid));
     await deleteDoc(doc(db, 'users', uid, 'private', 'pii'));
     await deleteDoc(doc(db, 'users', uid));
     if (email) await deleteDoc(doc(db, 'stnMembers', email.toLowerCase()));

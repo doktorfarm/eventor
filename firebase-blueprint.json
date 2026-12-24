@@ -18,6 +18,7 @@
       "properties": {
         "email": { "type": "string", "maxLength": 128 },
         "addedBy": { "type": "string", "maxLength": 128 },
+        "keeper": { "type": "boolean" },
         "uid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
@@ -34,7 +35,7 @@
         "faculty": { "type": "string", "maxLength": 120 },
         "department": { "type": "string", "maxLength": 120 },
         "role": { "type": "string", "enum": ["student", "researcher", "admin"] },
-        "userFunction": { "type": "string", "enum": ["circle_member", "circle_board", "supervisor", "stn", "independent"], "description": "Self-declared at registration; never grants rights." },
+        "userFunction": { "type": "string", "enum": ["circle_member", "supervisor", "stn", "independent"], "description": "Self-declared at registration; never grants rights." },
         "circleName": { "type": "string", "maxLength": 140 },
         "xp": { "type": "integer" },
         "level": { "type": "integer" },
@@ -86,6 +87,23 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "name", "acronym", "faculty", "supervisor", "description", "status", "annualBudgetPln", "spentPln", "membersCount", "recruitmentOpen", "createdAt", "updatedAt"]
+    },
+    "CircleRole": {
+      "title": "CircleRole",
+      "description": "Role a person asks for in a circle. The document id is the user id; the chair of the circle accepts it.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "faculty": { "type": "string", "maxLength": 120 },
+        "circleName": { "type": "string", "maxLength": 140 },
+        "role": { "type": "string", "enum": ["member", "vice", "secretary", "treasurer", "chair"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "circleId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "faculty", "circleName", "role", "status", "circleId", "createdAt", "updatedAt"]
     },
     "CirclePage": {
       "title": "CirclePage",
@@ -315,7 +333,7 @@
     },
     "/stnMembers/{email}": {
       "schema": { "$ref": "#/entities/StnMember" },
-      "description": "STN members, who are administrators. Edited by chief admins only."
+      "description": "STN members, who are administrators. Edited by chief admins and the STN secretary (`keeper`)."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
@@ -328,6 +346,10 @@
     "/circles/{circleId}": {
       "schema": { "$ref": "#/entities/ScientificCircle" },
       "description": "Student scientific circles registered at the university."
+    },
+    "/circleRoles/{userId}": {
+      "schema": { "$ref": "#/entities/CircleRole" },
+      "description": "Roles in circles, asked for at registration and accepted by the chair."
     },
     "/circlePages/{slug}": {
       "schema": { "$ref": "#/entities/CirclePage" },

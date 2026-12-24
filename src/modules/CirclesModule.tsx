@@ -14,6 +14,8 @@ import {
   submitCircleApplication,
 } from '../lib/firestoreService';
 import { canManageCircle, circlePagePath } from '../lib/circlePage';
+import { GUMED_CIRCLES } from '../data/registration';
+import { CircleRoleRequests, MyCircleRole } from './CircleRoles';
 import { CirclePageEditor } from './CirclePageEditor';
 import type { CircleApplication, ScientificCircle } from '../types';
 import { locale, t } from '../lib/i18n';
@@ -191,6 +193,21 @@ export const CirclesModule: React.FC = () => {
         </button>
       </PageHeader>
 
+      <MyCircleRole
+        circles={circles}
+        onCreateAccount={(circleName) => {
+          setName(circleName);
+          setShowCreateForm(true);
+        }}
+      />
+      {circles
+        .filter((c) => c.ownerId === user?.uid && c.status === 'active')
+        .map((c) => <CircleRoleRequests key={c.id} circle={c} onChange={async () => void (await loadData())} />)}
+
+      <datalist id="kola-konto">
+        {GUMED_CIRCLES.map((circle) => <option key={circle} value={circle} />)}
+      </datalist>
+
       {/* Create Form */}
       {showCreateForm && (
         <form
@@ -213,6 +230,7 @@ export const CirclesModule: React.FC = () => {
                 required
                 minLength={3}
                 maxLength={140}
+                list="kola-konto"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t('np. Koło Naukowe Fotoniki i Laserów')}

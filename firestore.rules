@@ -35,6 +35,12 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/stnMembers/$(request.auth.token.email.lower()));
     }
 
+    // The STN secretary: an STN member whom a chief admin let edit the member list.
+    function isListKeeper() {
+      return isStnMember() &&
+        get(/databases/$(database)/documents/stnMembers/$(request.auth.token.email.lower())).data.get('keeper', false) == true;
+    }
+
     function isAdmin() {
       return isChiefAdmin() || isStnMember();
     }
@@ -88,7 +94,7 @@ service cloud.firestore {
         (!('department' in data) || isStringBetween(data.department, 0, 120)) &&
         (data.role in ['student', 'researcher', 'admin']) &&
         // Self-declared at registration. Never use these two to grant rights.
-        (!('userFunction' in data) || data.userFunction in ['circle_member', 'circle_board', 'supervisor', 'stn', 'independent']) &&
+        (!('userFunction' in data) || data.userFunction in ['circle_member', 'supervisor', 'stn', 'independent']) &&
         (!('circleName' in data) || isStringBetween(data.circleName, 0, 140)) &&
         data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
         data.level is int && data.level >= 1 && data.level <= 100 &&
@@ -182,6 +188,19 @@ service cloud.firestore {
     function canEditCirclePage(circleId) {
       return isVerified() && (isAdmin() ||
         (runsCircle(circle(circleId)) && circle(circleId).status != 'archived'));
+    }
+
+    function isValidCircleRole(data, userId) {
+      return data.keys().hasAll(['userId', 'userName', 'faculty', 'circleName', 'role', 'status', 'circleId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'userName', 'faculty', 'circleName', 'role', 'status', 'circleId', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isStringBetween(data.userName, 2, 100) &&
+        isStringBetween(data.faculty, 1, 120) &&
+        isStringBetween(data.circleName, 2, 140) &&
+        data.role in ['member', 'vice', 'secretary', 'treasurer', 'chair'] &&
+        data.status == 'pending' &&
+        data.circleId == '' &&
+        data.updatedAt == request.time;
     }
 
     function isValidCircleApplication(data) {
@@ -359,17 +378,20 @@ service cloud.firestore {
     match /stnMembers/{email} {
       allow get: if isVerified() && (request.auth.token.email.lower() == email || isAdmin());
       allow list: if isAdmin();
-      allow create: if isChiefAdmin() && isValidMemberEmail(email) &&
+      allow create: if (isChiefAdmin() || isListKeeper()) && isValidMemberEmail(email) &&
         incoming().keys().hasAll(['email', 'addedBy', 'createdAt']) &&
         incoming().keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
         incoming().email == email &&
         incoming().addedBy == request.auth.uid &&
         incoming().createdAt == request.time;
       // On first sign-in the member links their account, so the list can show who joined.
-      allow update: if isVerified() && request.auth.token.email.lower() == email &&
-        incoming().uid == request.auth.uid &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['uid']);
-      allow delete: if isChiefAdmin() || (isVerified() && request.auth.token.email.lower() == email);
+      // Only a chief admin names the secretary.
+      allow update: if (isVerified() && request.auth.token.email.lower() == email &&
+          incoming().uid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['uid'])) ||
+        (isChiefAdmin() && incoming().keeper is bool &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['keeper']));
+      allow delete: if isChiefAdmin() || (isListKeeper() && existing().get('keeper', false) != true) || (isVerified() && request.auth.token.email.lower() == email);
     }
 
     // 2. Public Academic Profiles (PII-Free)
@@ -475,6 +497,29 @@ service cloud.firestore {
         allow delete: if isValidId(circleId) && isValidId(applicationId) &&
           (isAdmin() || (isVerified() && existing().applicantId == request.auth.uid));
       }
+    }
+
+    // 3a. Roles in circles (document id = user). The person asks, the chair of that circle decides.
+    // The chair is the owner of an approved circle account, so nobody can accept the role `chair`.
+    match /circleRoles/{userId} {
+      allow get, list: if isOwner(userId) || isAdmin() ||
+        (isSignedIn() && resource.data.status in ['pending', 'accepted']);
+      allow create: if isVerified() && isOwner(userId) && isValidCircleRole(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() && (
+        // Asking again, also for another role, always starts from `pending`.
+        (isOwner(userId) && isValidCircleRole(incoming(), userId) && incoming().createdAt == request.time) ||
+        (!isOwner(userId) && existing().role != 'chair' && existing().status in ['pending', 'accepted'] &&
+          (existing().circleId == '' || existing().circleId == incoming().circleId) &&
+          incoming().status in ['accepted', 'rejected'] &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'circleId', 'updatedAt']) &&
+          isValidId(incoming().circleId) &&
+          circle(incoming().circleId).ownerId == request.auth.uid &&
+          circle(incoming().circleId).status == 'active' &&
+          circle(incoming().circleId).name == existing().circleName)
+      );
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     // 3b. Public Circle Pages (document id = address). The only data readable without

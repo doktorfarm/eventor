@@ -22,6 +22,7 @@ import {
   signInWithGoogleSSO,
   signOutUniversity,
 } from '../lib/firebase';
+import { newCircleRole } from '../lib/firestoreService';
 import type { PushNotification, Registration, UserPrivatePII, UserProfile } from '../types';
 
 interface AuthContextValue {
@@ -33,6 +34,8 @@ interface AuthContextValue {
   isAdmin: boolean;
   /** Also gives out admin rights and edits the STN member list. */
   isChiefAdmin: boolean;
+  /** Chief admins and the STN secretary edit the STN member list. */
+  canEditStnList: boolean;
   /** Whether this person may approve or reject something this owner submitted. */
   canDecideFor: (ownerId: string) => boolean;
   notifications: PushNotification[];
@@ -70,6 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [privatePii, setPrivatePii] = useState<UserPrivatePII | null>(null);
   const [isChiefAdmin, setIsChiefAdmin] = useState(false);
+  const [isListKeeper, setIsListKeeper] = useState(false);
   const [isStnMember, setIsStnMember] = useState(false);
   const [needsRegistration, setNeedsRegistration] = useState(false);
   const draftRef = useRef<Registration | null>(null);
@@ -92,11 +96,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsChiefAdmin(adminFlag);
 
     let stnFlag = false;
+    let keeperFlag = false;
     if (firebaseUser.email && firebaseUser.emailVerified) {
       const memberRef = doc(db, 'stnMembers', firebaseUser.email.toLowerCase());
       try {
         const member = await getDoc(memberRef);
         stnFlag = member.exists();
+        keeperFlag = member.data()?.keeper === true;
         // Links the account to the list entry. Admin rights do not depend on it.
         if (stnFlag && member.data()?.uid !== uid) await updateDoc(memberRef, { uid });
       } catch (err) {
@@ -104,6 +110,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     setIsStnMember(stnFlag);
+    setIsListKeeper(keeperFlag);
 
     const profileRef = doc(db, 'users', uid);
     try {
@@ -118,9 +125,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setPrivatePii(null);
           return;
         }
+        const { circleRole, ...details } = draft;
         const batch = writeBatch(db);
         batch.set(profileRef, {
-          ...draft,
+          ...details,
           uid,
           role: adminFlag ? 'admin' : draft.userFunction === 'supervisor' ? 'researcher' : 'student',
           xp: 120,
@@ -131,6 +139,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         // The form cannot be sent without this consent; the others stay off.
         batch.set(doc(db, 'users', uid, 'private', 'pii'), newPii(firebaseUser, true));
+        if (circleRole) {
+          batch.set(
+            doc(db, 'circleRoles', uid),
+            newCircleRole(uid, { userName: draft.displayName, faculty: draft.faculty, circleName: draft.circleName, role: circleRole })
+          );
+        }
         await batch.commit();
       }
       draftRef.current = null;
@@ -174,6 +188,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setNeedsRegistration(false);
         setIsChiefAdmin(false);
         setIsStnMember(false);
+        setIsListKeeper(false);
         setNotifications([]);
         setAuthReady(true);
       }
@@ -247,6 +262,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         privatePii,
         isAdmin,
         isChiefAdmin,
+        canEditStnList: isChiefAdmin || isListKeeper,
         canDecideFor,
         notifications,
         unreadCount,

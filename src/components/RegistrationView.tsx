@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { GraduationCap, University } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
+  CIRCLE_ROLES,
+  circleRoleHint,
+  circleRoleLabel,
   functionHint,
   functionLabel,
   GUMED_CIRCLES,
@@ -10,7 +13,7 @@ import {
   USER_FUNCTIONS,
 } from '../data/registration';
 import { t } from '../lib/i18n';
-import type { UserFunction } from '../types';
+import type { CircleRole, UserFunction } from '../types';
 import { LanguageSwitch } from './LanguageSwitch';
 
 const FIELD = 'w-full px-3.5 py-2.5 text-base rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950';
@@ -23,6 +26,7 @@ export const RegistrationView: React.FC = () => {
   const [department, setDepartment] = useState(registrationDraft?.department ?? '');
   const [userFunction, setUserFunction] = useState<UserFunction | null>(registrationDraft?.userFunction ?? null);
   const [circleName, setCircleName] = useState(registrationDraft?.circleName ?? '');
+  const [circleRole, setCircleRole] = useState<CircleRole | ''>(registrationDraft?.circleRole ?? '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -50,6 +54,7 @@ export const RegistrationView: React.FC = () => {
         department: department.trim(),
         userFunction,
         circleName: needsCircle(userFunction) ? circleName.trim() : '',
+        ...(userFunction === 'circle_member' && circleRole && { circleRole }),
       })
     );
   };
@@ -111,7 +116,7 @@ export const RegistrationView: React.FC = () => {
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold">{t('Co robisz w nauce na uczelni?')}</legend>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              {t('Wybierz to, co opisuje Cię najlepiej. Sam wybór nie daje uprawnień, przyznaje je administrator.')}
+              {t('Wybierz to, co opisuje Cię najlepiej. Sam wybór nie daje uprawnień: rolę w kole akceptuje przewodniczący, a dostęp administratora nadaje STN.')}
             </p>
             {USER_FUNCTIONS.map((value) => (
               <label
@@ -139,6 +144,19 @@ export const RegistrationView: React.FC = () => {
                 {GUMED_CIRCLES.map((name) => <option key={name} value={name} />)}
               </datalist>
             </label>
+          )}
+
+          {userFunction === 'circle_member' && (
+            <div className="space-y-1.5">
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">{t('Twoja rola w kole')}</span>
+                <select required value={circleRole} onChange={(e) => setCircleRole(e.target.value as CircleRole)} className={FIELD}>
+                  <option value="" disabled>{t('Wybierz')}</option>
+                  {CIRCLE_ROLES.map((value) => <option key={value} value={value}>{circleRoleLabel(value)}</option>)}
+                </select>
+              </label>
+              {circleRole && <p className="text-sm text-slate-600 dark:text-slate-300">{circleRoleHint(circleRole)}</p>}
+            </div>
           )}
 
           <label className="flex gap-3 text-sm leading-relaxed">

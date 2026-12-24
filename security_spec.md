@@ -27,8 +27,11 @@
 12. **Audit Log Tampering**: Non-admin user attempts `update` or `delete` on `/auditLogs/log1`.
 13. **Self-Listing**: Signed-in user creates `/stnMembers/<own e-mail>`, or an STN member adds someone else.
 14. **STN Self-Approval**: STN member sets their own expense or report to `status: "approved"`.
+15. **Rights by Declaration**: User registers with `userFunction: "stn"` or `"circle_member"` and then lists other people's `/projects`. The declared function must never appear in a permission check.
 - **Self-Approved Circle**: Non-admin creates `/circles/c1` with `status: "active"`, or its owner changes `pending` to `active`.
 - **Board Takeover**: Board member adds themselves or others to `managerIds`, or changes the budget.
 - **Page Hijack**: Owner of circle A overwrites `/circlePages/<slug of circle B>` or points `pageSlug` at it.
 - **Draft Leak**: Visitor without an account reads a page that is unpublished or belongs to a pending or archived circle.
-15. **Rights by Declaration**: User registers with `userFunction: "stn"` or `"circle_board"` and then lists other people's `/projects`. The declared function must never appear in a permission check.
+- **Self-Accepted Circle Role**: User sets their own `/circleRoles/<uid>` to `accepted`, or accepts someone for a circle they do not chair, that is not approved, or that the person did not name.
+- **Chair by Declaration**: User asks for the role `chair`. Nobody can accept it: the chair is the owner of a circle account that an administrator approved.
+- **List Keeper Escalation**: STN secretary (`keeper`) makes another keeper, removes one, or adds someone to `/admins`.
