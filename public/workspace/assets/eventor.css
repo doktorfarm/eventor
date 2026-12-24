@@ -28,6 +28,12 @@ h2 { font-stretch: 112%; }
 .ds-tabs a.on { box-shadow: none; }
 .g-track i { background: var(--primary-fill); }
 .dash-hero h1 .accent { background: none; color: var(--primary); animation: none; }
+/* Wykres startowy ma własną kolumnę, więc nie wchodzi pod tekst i przyciski. */
+.dash-hero { display: grid; grid-template-columns: minmax(400px, 1fr) minmax(0, 480px); column-gap: 24px; align-items: center; min-height: 0; }
+.dash-hero .hero-art { position: relative; grid-area: 1 / 2; inset: auto; width: auto; height: auto; aspect-ratio: 560 / 440; opacity: 1; }
+.dash-hero .hero-text { grid-area: 1 / 1; }
+.dash-hero .steps { grid-column: 1 / -1; margin-top: 18px; }
+@media (max-width: 760px) { .dash-hero { grid-template-columns: minmax(0, 1fr); } .dash-hero .hero-art { display: none; } }
 .toast svg.i { color: #7fe0d2; }
 [data-theme="dark"] .toast { background: #28335a; }
 
@@ -37,7 +43,7 @@ h2 { font-stretch: 112%; }
 .ws-locked .card { max-width: 480px; padding: 28px; }
 @media (max-width: 700px) {
   .topbar { padding: 4px 12px 8px; } .crumbs { padding: 4px 16px; } .view { padding: 8px 12px 28px; }
-  .ws-links .btn { width: 100%; } .dash-hero .hero-art { display: none; }
+  .ws-links .btn { width: 100%; }
 }
 .steps { max-width: none; }
 :root:not([data-theme="dark"]) .b-blue { background: #dde4ff; }
