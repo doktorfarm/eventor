@@ -11,6 +11,18 @@
       },
       "required": ["uid", "grantedBy", "createdAt"]
     },
+    "StnMember": {
+      "title": "StnMember",
+      "description": "STN member list entry. A person who signs in with this verified e-mail is an administrator.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 128 },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    },
     "UserProfile": {
       "title": "UserProfile",
       "description": "Public academic profile without personally identifiable information.",
@@ -269,6 +281,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Trusted deanery administrators."
+    },
+    "/stnMembers/{email}": {
+      "schema": { "$ref": "#/entities/StnMember" },
+      "description": "STN members, who are administrators. Edited by chief admins only."
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },

@@ -233,6 +233,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
           <h2 className="text-3xl sm:text-5xl font-extrabold leading-[1.08] max-w-md sm:max-w-xl">{t('Zaloguj się i zarezerwuj pierwszą salę')}</h2>
           {errorNote}
           {signInButton}
+          <p>
+            <a href="https://doktorfarm.github.io/stn-website/" className="font-semibold underline underline-offset-4 hover:no-underline">
+              {t('Strona Studenckiego Towarzystwa Naukowego GUMed')}
+            </a>
+          </p>
         </div>
       </section>
     </div>

@@ -128,6 +128,7 @@ const WorkspaceShell: React.FC = () => {
     authReady,
     profile,
     isAdmin,
+    isChiefAdmin,
     notifications,
     unreadCount,
     login,
@@ -350,7 +351,7 @@ const WorkspaceShell: React.FC = () => {
               {profile?.displayName || user.displayName}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
-              {isAdmin ? t('Administrator Dziekanatu') : profile?.role === 'student' ? 'Student' : t('Naukowiec')} · {profile?.xp || 0} XP
+              {isChiefAdmin ? t('Administrator Dziekanatu') : isAdmin ? t('Administrator STN') : profile?.role === 'student' ? 'Student' : t('Naukowiec')} · {profile?.xp || 0} XP
             </p>
           </div>
           <div className="flex items-center justify-between gap-2">
