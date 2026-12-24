@@ -1,29 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import {
-  Award,
-  Bell,
-  BookMarked,
-  BookOpen,
-  Calendar,
-  CalendarDays,
-  FileText,
-  FlaskConical,
-  GraduationCap,
-  Languages,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Mic,
-  Moon,
-  Presentation,
-  Receipt,
-  Search,
-  ShieldCheck,
-  ShieldEllipsis,
-  Sun,
-  Users,
-  X,
-} from 'lucide-react';
+import { Bell, GraduationCap, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ErrorToast } from './components/ErrorToast';
 import { LanguageSwitch } from './components/LanguageSwitch';
@@ -31,6 +8,7 @@ import { LoginView } from './components/LoginView';
 import { RegistrationView } from './components/RegistrationView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { isModuleId, moduleInfo, WINGS } from './data/modules';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
 import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
@@ -55,73 +33,18 @@ const RodoCenterModule = lazy(() => import('./modules/RodoCenterModule').then((m
 const WorkspaceModule = lazy(() => import('./modules/WorkspaceModule').then((m) => ({ default: m.WorkspaceModule })));
 const TranscriptionTranslateModule = lazy(() => import('./modules/TranscriptionTranslateModule').then((m) => ({ default: m.TranscriptionTranslateModule })));
 
-interface NavGroup {
-  label: string;
-  items: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }>; adminOnly?: boolean }[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    label: 'Pulpity',
-    items: [
-      { id: 'researcher-dashboard', label: 'Pulpit Naukowca', icon: LayoutDashboard },
-      { id: 'calendar', label: 'Kalendarz', icon: CalendarDays },
-      { id: 'admin-dashboard', label: 'Panel Administratora', icon: ShieldEllipsis, adminOnly: true },
-    ],
-  },
-  {
-    label: 'Koła i Finanse',
-    items: [
-      { id: 'circles', label: 'Koła i Nabór', icon: Users },
-      { id: 'projects-budgets', label: 'Projekty i Budżety', icon: Receipt },
-      { id: 'reservations', label: 'Rezerwacje Zasobów', icon: Calendar },
-      { id: 'deanery-reports', label: 'Raporty Dziekanatu', icon: FileText },
-    ],
-  },
-  {
-    label: 'Granty i Nauka',
-    items: [
-      { id: 'grants', label: 'Wyszukiwarka Grantów', icon: Search },
-      { id: 'workspace', label: 'Publication Workspace', icon: FlaskConical },
-      { id: 'research-publications', label: 'Badania i Publikacje', icon: BookOpen },
-      { id: 'languages-kb', label: 'Języki i Baza Grantowa', icon: BookMarked },
-    ],
-  },
-  {
-    label: 'Media AI i Społeczność',
-    items: [
-      { id: 'podcasts', label: 'Studio Podcastów AI', icon: Mic },
-      { id: 'presentations', label: 'Prezentacje i Trener', icon: Presentation },
-      { id: 'transcription-translate', label: 'Transkrypcja i Tłumacz', icon: Languages },
-      { id: 'analytics-gamification', label: 'Analityka i Grywalizacja', icon: Award },
-      { id: 'rodo-center', label: 'Centrum RODO i SSO', icon: ShieldCheck },
-    ],
-  },
+/** What phones keep at the bottom of the screen; the rest is under „Menu”. */
+const TABS: { id: ModuleId; label: string }[] = [
+  { id: 'researcher-dashboard', label: 'Pulpit' },
+  { id: 'calendar', label: 'Kalendarz' },
+  { id: 'circles', label: 'Koła' },
+  { id: 'projects-budgets', label: 'Projekty' },
 ];
-
-const MODULE_TITLES: Record<ModuleId, string> = {
-  'researcher-dashboard': 'Pulpit Naukowca',
-  'admin-dashboard': 'Panel Administratora',
-  calendar: 'Kalendarz',
-  circles: 'Koła Naukowe i Nabór',
-  'projects-budgets': 'Projekty i Budżety Grantowe',
-  reservations: 'Rezerwacje Sal i Sprzętu',
-  'deanery-reports': 'Raporty dla Dziekanatu',
-  grants: 'Wyszukiwarka Grantów (PL / UE)',
-  'research-publications': 'Badania i Publikacje',
-  workspace: 'Publication Workspace',
-  'languages-kb': 'Języki Obce i Baza Grantowa',
-  podcasts: 'Studio Podcastów AI',
-  presentations: 'Prezentacje i Trener Wystąpień',
-  'transcription-translate': 'Transkrypcja i Tłumaczenia',
-  'analytics-gamification': 'Analityka i Grywalizacja',
-  'rodo-center': 'Centrum RODO i SSO',
-};
 
 /** The open module lives in the address, so Back, refresh and links work. */
 const moduleFromHash = (): ModuleId => {
   const id = window.location.hash.slice(2).split('/')[0];
-  return Object.hasOwn(MODULE_TITLES, id) ? (id as ModuleId) : 'researcher-dashboard';
+  return isModuleId(id) ? id : 'researcher-dashboard';
 };
 
 const WorkspaceShell: React.FC = () => {
@@ -147,6 +70,7 @@ const WorkspaceShell: React.FC = () => {
   const [workspaceOpened, setWorkspaceOpened] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('akademia_theme') === 'dark';
@@ -176,12 +100,28 @@ const WorkspaceShell: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+      if (e.key === 'Escape') {
+        setSidebarOpen(false);
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
     if (!user) setWorkspaceOpened(false);
     else if (activeModule === 'workspace') setWorkspaceOpened(true);
   }, [user, activeModule]);
 
   const setActiveModule = (module: ModuleId) => {
     if (moduleFromHash() !== module) window.location.hash = `/${module}`;
+    if (module !== activeModule) window.scrollTo({ top: 0, behavior: 'instant' });
     setRequestedModule(module);
   };
 
@@ -305,137 +245,110 @@ const WorkspaceShell: React.FC = () => {
         />
       )}
 
-      {/* Sidebar Navigation (260px desktop) */}
+      {/* Menu: one ink panel, wings told apart by the colour of their icons */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-100 dark:bg-slate-950 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 w-[17rem] bg-slate-900 text-white flex flex-col transition-[translate,visibility] duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:visible ${
+          sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="h-20 px-5 flex items-center justify-between shrink-0">
+        <div className="h-[var(--bar)] px-5 flex items-center justify-between shrink-0">
           <a href="#/start" title={t('Strona główna')} className="flex items-center gap-2.5 rounded-lg">
-            <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0">
+            <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 shrink-0">
               <GraduationCap className="w-5 h-5" />
             </span>
-            <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              AkademiaOS
-            </span>
+            <span className="text-lg font-bold whitespace-nowrap" style={{ fontStretch: '112%' }}>AkademiaOS</span>
           </a>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label={t('Zamknij menu')}
-            className="p-1.5 text-slate-500 dark:text-slate-300 lg:hidden"
-          >
-            <X className="w-4 h-4" />
+          <button type="button" onClick={() => setSidebarOpen(false)} aria-label={t('Zamknij menu')} className="p-2.5 -mr-2 lg:hidden">
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
-          {NAV_GROUPS.map((group) => {
-            const visibleItems = group.items.filter((i) => !i.adminOnly || isAdmin);
-            if (visibleItems.length === 0) return null;
-            return (
-              <div key={group.label} className="space-y-1">
-                <p className="px-4 text-xs font-medium text-slate-500 dark:text-slate-300 mb-1.5">
-                  {t(group.label)}
-                </p>
-                {visibleItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeModule === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        openModule(item.id);
-                        setSidebarOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm rounded-full transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900 font-semibold'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white font-medium'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{t(item.label)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })}
+        <nav aria-label={t('Moduły')} className="flex-1 overflow-y-auto px-3 pb-4 space-y-3.5">
+          {WINGS.map((wing) => (
+            <div key={wing.label} className={wing.tone}>
+              <p className="px-3 pb-1 text-xs text-slate-400">{t(wing.label)}</p>
+              {wing.modules.filter((m) => !m.adminOnly || isAdmin).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={activeModule === id ? 'page' : undefined}
+                  onClick={() => {
+                    openModule(id);
+                    setSidebarOpen(false);
+                  }}
+                  className="menu-item w-full flex items-center gap-3 px-3 h-11 lg:h-9 text-sm font-medium rounded-md whitespace-nowrap"
+                >
+                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                  <span className="truncate">{t(label)}</span>
+                </button>
+              ))}
+            </div>
+          ))}
         </nav>
 
-        {/* Sidebar Account Footer */}
-        <div className="p-4 space-y-3 shrink-0">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-              {profile?.displayName || user.displayName}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
-              {isChiefAdmin ? t('Administrator Dziekanatu') : isAdmin ? t('Administrator STN') : profile?.role === 'student' ? 'Student' : t('Naukowiec')} · {profile?.xp || 0} XP
+        <div className="m-3 mt-0 p-3 rounded-lg bg-slate-800 shrink-0 flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold truncate">{profile?.displayName || user.displayName}</p>
+            <p className="text-xs text-slate-300 truncate">
+              {isChiefAdmin ? t('Administrator Dziekanatu') : isAdmin ? t('Administrator STN') : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
             </p>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full"
-            >
-              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              {darkMode ? t('Jasny') : t('Ciemny')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 rounded-full"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              {t('Wyloguj')}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setDarkMode((d) => !d)}
+            aria-label={darkMode ? t('Włącz jasny wygląd') : t('Włącz ciemny wygląd')}
+            title={darkMode ? t('Włącz jasny wygląd') : t('Włącz ciemny wygląd')}
+            className="p-2 rounded-md hover:bg-slate-700"
+          >
+            {darkMode ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            aria-label={t('Wyloguj')}
+            title={t('Wyloguj')}
+            className="p-2 rounded-md hover:bg-slate-700"
+          >
+            <LogOut className="w-[18px] h-[18px]" />
+          </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Contextual Bar */}
-        <header className="sticky top-0 z-30 h-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur px-4 sm:px-6 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-3 min-w-0">
+      <div className="flex-1 min-w-0 flex flex-col pb-[var(--tabs)]">
+        <header className="sticky top-0 z-30 h-[var(--bar)] shrink-0 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur">
+          <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-2 sm:gap-3">
+            <a href="#/start" aria-label={t('AkademiaOS, strona główna')} className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0 lg:hidden">
+              <GraduationCap className="w-5 h-5" />
+            </a>
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label={t('Otwórz nawigację')}
-              className="p-2 -ml-2 text-slate-600 dark:text-slate-300 lg:hidden"
+              onClick={() => setSearchOpen(true)}
+              className="flex-1 min-w-0 max-w-md h-11 px-4 flex items-center gap-2.5 text-sm text-slate-600 dark:text-slate-300 bg-white dark:bg-card rounded-full hover:ring-2 hover:ring-inset hover:ring-blue-400"
             >
-              <Menu className="w-5 h-5" />
+              <Search className="w-[18px] h-[18px] shrink-0" />
+              <span className="flex-1 text-left truncate">{t('Szukaj')}</span>
+              <kbd className="hidden lg:block font-sans text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
+                {/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}
+              </kbd>
             </button>
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <a href="#/start" className="text-slate-500 dark:text-slate-300 hover:underline hidden sm:inline whitespace-nowrap">AkademiaOS</a>
-              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">/</span>
-              <span className="font-display font-semibold text-slate-900 dark:text-white truncate">
-                {t(MODULE_TITLES[activeModule])}
-              </span>
+            <div className="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
+              <span className="hidden sm:inline-flex"><PWAInstallButton /></span>
+              <LanguageSwitch />
+              <button
+                type="button"
+                onClick={() => setNotifOpen((o) => !o)}
+                aria-label={unreadCount > 0 ? t('Powiadomienia, nieprzeczytane: {0}', unreadCount) : t('Powiadomienia')}
+                className="relative grid place-items-center w-11 h-11 rounded-full bg-white dark:bg-card hover:bg-blue-100 dark:hover:bg-slate-800"
+              >
+                <Bell className="w-5 h-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 grid place-items-center rounded-full bg-blue-700 text-white text-[11px] font-bold leading-none">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <PWAInstallButton />
-            <LanguageSwitch />
-            <button
-              type="button"
-              onClick={() => setNotifOpen((o) => !o)}
-              aria-label={t('Powiadomienia push')}
-              className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-card hover:bg-blue-100 dark:hover:bg-slate-800 rounded-full whitespace-nowrap shrink-0"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('Powiadomienia')}</span>
-              {unreadCount > 0 && (
-                <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
-                  ({unreadCount})
-                </span>
-              )}
-            </button>
           </div>
         </header>
 
@@ -450,12 +363,42 @@ const WorkspaceShell: React.FC = () => {
             />
           </Suspense>
         )}
-        <main hidden={activeModule === 'workspace'} className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-10">
+        <main hidden={activeModule === 'workspace'} className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 pb-12">
           <Suspense fallback={<p className="text-sm text-slate-500 dark:text-slate-300">{t('Wczytywanie modułu...')}</p>}>
             {renderModule()}
           </Suspense>
         </main>
       </div>
+
+      {/* Phones: the four most used modules under the thumb */}
+      <nav aria-label={t('Skróty')} className="fixed inset-x-0 bottom-0 z-30 h-[var(--tabs)] pb-[env(safe-area-inset-bottom)] grid grid-cols-5 bg-white dark:bg-card border-t border-slate-200 dark:border-slate-800 lg:hidden">
+        {TABS.map(({ id, label }) => {
+          const Icon = moduleInfo(id).icon;
+          const current = activeModule === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-current={current ? 'page' : undefined}
+              onClick={() => openModule(id)}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[12px] ${current ? 'font-bold text-blue-700 dark:text-blue-300' : 'font-medium text-slate-600 dark:text-slate-300'}`}
+            >
+              <Icon className="w-[22px] h-[22px]" strokeWidth={current ? 2.4 : 1.9} />
+              {t(label)}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-slate-600 dark:text-slate-300"
+        >
+          <Menu className="w-[22px] h-[22px]" strokeWidth={1.9} />
+          Menu
+        </button>
+      </nav>
+
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} onPick={openModule} isAdmin={isAdmin} />
 
       {/* Real-Time Push Notifications Drawer */}
       {notifOpen && (

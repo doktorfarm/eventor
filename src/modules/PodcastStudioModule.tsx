@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Download, Headphones, Loader2, Mic, Play, Radio, Volume2 } from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
+import { Segmented } from '../components/Segmented';
+import { Calendar, Download, Headphones, Loader2, Mic, Play, Volume2 } from 'lucide-react';
 import { daysFromToday } from '../lib/dates';
 import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -29,7 +31,6 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
   const [activeTab, setActiveTab] = useState<'generator' | 'schedule' | 'subscriptions'>('generator');
   const [episodes, setEpisodes] = useState<PodcastEpisode[]>([]);
   const [subscriptions, setSubscriptions] = useState<PodcastSubscription[]>([]);
-  const [imgFailed, setImgFailed] = useState(false);
 
   // Generator state
   const [articleTitle, setArticleTitle] = useState(
@@ -183,60 +184,17 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
 
   return (
     <div className="space-y-8">
-      {/* Studio Banner */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-          <div className="space-y-1.5">
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {t('Studio Podcastów Naukowych AI')}
-            </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              {t('Automatycznie przekształcaj artykuły i abstrakty badawcze w dwugłosowe nagrania audio WAV, planuj wywiady z zaproszonymi gośćmi oraz zarządzaj subskrypcjami kanałów uczelnianych.')}
-            </p>
-          </div>
-          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
-            {[
-              { id: 'generator', label: t('Generator AI z artykułu') },
-              { id: 'schedule', label: t('Planowanie z gośćmi') },
-              { id: 'subscriptions', label: t('Subskrypcje kanałów') },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as 'generator' | 'schedule' | 'subscriptions')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-                  activeTab === tab.id
-                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[180px]">
-          {!imgFailed ? (
-            <img
-              src="/src/assets/images/podcast_studio_mic_1798108376989.jpg"
-              alt={t('Uczelniane studio nagrań podcastów naukowych z mikrofonami')}
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-300">
-              <Radio className="w-8 h-8" />
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent p-4">
-            <p className="text-xs font-semibold text-white">
-              {t('Synteza dwugłosowa TTS · Planer wywiadów · Kanały RSS')}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader module="podcasts" />
+      <Segmented
+        label={t('Widok')}
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { id: 'generator', label: t('Generator AI z artykułu') },
+          { id: 'schedule', label: t('Planowanie z gośćmi') },
+          { id: 'subscriptions', label: t('Subskrypcje kanałów') },
+        ]}
+      />
 
       {error && (
         <div className="p-3.5 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg">
@@ -397,8 +355,8 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
           onSubmit={handleScheduleGuest}
           className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
-          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-            {t('Zaplanuj nagranie podcastu z zaproszonym gościem')}
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            {t('Zaplanuj nagranie z gościem')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1.5 md:col-span-2">
@@ -504,8 +462,8 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
       {/* Episodes Catalog */}
       <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-            {t('Katalog odcinków i zaplanowanych nagrań (')}{episodes.length})
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            {t('Odcinki i nagrania (')}{episodes.length})
           </h2>
         </div>
         {episodes.length === 0 ? (

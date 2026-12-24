@@ -31,7 +31,7 @@ export const ErrorToast: React.FC = () => {
 
   if (!message) return null;
   return (
-    <div role="alert" className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex items-center gap-3 rounded-lg bg-red-700 px-4 py-3 text-sm font-medium text-white shadow-lg">
+    <div role="alert" className="fixed bottom-[calc(1rem+var(--tabs))] right-4 left-4 sm:left-auto z-50 flex items-center gap-3 rounded-lg bg-red-700 px-4 py-3 text-sm font-medium text-white shadow-lg">
       <span className="flex-1">{message}</span>
       <button type="button" onClick={() => setMessage(null)} aria-label={t('Zamknij komunikat')} className="p-1">
         <X className="w-4 h-4" />

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { Download, FileCheck2, FileText, Loader2 } from 'lucide-react';
 import { currentAcademicYear } from '../lib/dates';
 import { postAi } from '../lib/api';
@@ -95,21 +96,14 @@ export const DeaneryReportsModule: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          {t('Automatyczne Raporty z Działalności dla Dziekanatu')}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {t('Synteza danych z projektów, rozliczeń budżetowych i dorobku publikacyjnego w gotowy dokument sprawozdawczy do złożenia w dziekanacie.')}
-        </p>
-      </div>
+      <PageHeader module="deanery-reports" />
 
       {/* Generator Panel */}
       <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              {t('Generator sprawozdania dziekanatowego')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Nowe sprawozdanie')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
               {t('Dane źródłowe z bazy:')}{' '}{metricsSnapshot || t('Wczytywanie wskaźników...')}
@@ -216,8 +210,8 @@ export const DeaneryReportsModule: React.FC = () => {
       {/* Archive Table */}
       <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-            {t('Archiwum sprawozdań dziekanatowych (')}{reports.length})
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            {t('Zapisane sprawozdania (')}{reports.length})
           </h2>
         </div>
         {reports.length === 0 ? (

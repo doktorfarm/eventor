@@ -56,7 +56,7 @@ export const WorkspaceModule: React.FC<WorkspaceModuleProps> = ({ active, onNavi
           {t('Publication Workspace jest na razie dostępny tylko po polsku.')}
         </p>
       )}
-      <div className="relative h-[calc(100dvh-5rem)]">
+      <div className="relative h-[calc(100dvh-var(--bar)-var(--tabs))]">
         {!loaded && (
           <p role="status" className="absolute inset-0 grid place-items-center text-sm text-slate-500 dark:text-slate-300">
             <span className="inline-flex items-center gap-2">

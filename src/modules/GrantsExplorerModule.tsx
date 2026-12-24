@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { ExternalLink, Loader2, Search } from 'lucide-react';
+import { DateLeaf, fullDate, inDays } from '../components/DateLeaf';
+import { PageHeader } from '../components/PageHeader';
+import { Segmented } from '../components/Segmented';
+import { ChevronRight, ExternalLink, Loader2, Search } from 'lucide-react';
 import { daysFromToday, firstAmount, isGrantOpen, sortGrants } from '../lib/dates';
 import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -80,52 +83,132 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
     setStartedMsg(t('Utworzono roboczy projekt grantowy dla „{0}”.', t(grant.title)));
   };
 
+  const openGrants = filteredGrants.filter((g) => isGrantOpen(g));
+  const closedGrants = filteredGrants.filter((g) => !isGrantOpen(g));
+
+  const renderGrant = (grant: GrantOpportunity) => {
+    const open = isGrantOpen(grant);
+    return (
+      <article key={grant.id} className="p-5 sm:p-6 flex flex-col sm:flex-row gap-x-5 gap-y-3">
+        <DateLeaf date={grant.deadline} tone={open ? 'tone3' : 'toneNone'} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-x-6 gap-y-1">
+            <div>
+              <h3 className="text-lg font-bold leading-snug text-slate-900 dark:text-white">{t(grant.title)}</h3>
+              <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{t(grant.agency)}</p>
+            </div>
+            <div className="md:text-right md:max-w-[16rem] shrink-0">
+              <p className="font-bold text-slate-900 dark:text-white">{t(grant.maxAmount)}</p>
+              <p className={`text-sm ${open ? 'font-semibold text-orange-800 dark:text-orange-300' : 'text-slate-600 dark:text-slate-300'}`}>
+                {open ? t('Koniec {0}', inDays(grant.deadline)) : t('Zakończony {0}', fullDate(grant.deadline))}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed max-w-3xl">{t(grant.summary)}</p>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-3xl">
+            <b className="font-semibold">{t('Dla kogo:')}</b> {t(grant.targetAudience)}. {t(grant.eligibility)}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+            {open && (
+              <button
+                type="button"
+                onClick={() => void handleCreateProjectFromGrant(grant)}
+                className="px-4 h-10 text-sm font-semibold text-blue-800 dark:text-blue-200 bg-blue-100 dark:bg-slate-800 hover:bg-blue-200 dark:hover:bg-slate-700 rounded-full"
+              >
+                {t('Rozpocznij projekt z tego grantu')}
+              </button>
+            )}
+            <a
+              href={grant.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:underline"
+            >
+              {t('Strona konkursu')}
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          {t('Wyszukiwarka Grantów — Polska, Unia Europejska i Świat')}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {t('Aktualny przegląd krajowych (NCN, NCBR, MNiSW, FNP, NAWA) oraz unijnych i międzynarodowych funduszy (Horyzont Europa, ERC, MSCA, COST, Erasmus+, DAAD, Fulbright) dla polskich uczelni.')}
-        </p>
+      <PageHeader module="grants" />
+
+      {startedMsg && (
+        <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-center justify-between gap-4">
+          <span className="text-sm text-emerald-800 dark:text-emerald-300">{startedMsg}</span>
+          <button
+            type="button"
+            onClick={() => onNavigate('projects-budgets')}
+            className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 underline whitespace-nowrap"
+          >
+            {t('Przejdź do Projektów i Budżetów')}
+          </button>
+        </div>
+      )}
+
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative basis-full sm:basis-80 grow max-w-xl">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('Szukaj programu (NCN, ERC, MNiSW, MSCA, NAWA, COST...)')}
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-card"
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label={t('Zasięg')}
+            value={scopeFilter}
+            onChange={setScopeFilter}
+            options={(['all', 'Krajowy (Polska)', 'Unia Europejska', 'Międzynarodowy'] as const).map((id) => ({ id, label: id === 'all' ? t('Wszystkie zasięgi') : t(id) }))}
+          />
+          <Segmented
+            label={t('Waluta')}
+            value={currencyFilter}
+            onChange={setCurrencyFilter}
+            options={(['all', 'PLN', 'EUR'] as const).map((id) => ({ id, label: id === 'all' ? 'PLN/EUR' : id }))}
+          />
+        </div>
       </div>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t('Otwarte nabory')}</h2>
+        {openGrants.length > 0 ? (
+          <div className="bg-white dark:bg-card rounded-xl divide-y divide-slate-200 dark:divide-slate-800">{openGrants.map(renderGrant)}</div>
+        ) : (
+          <p className="bg-white dark:bg-card rounded-xl p-6 text-sm text-slate-600 dark:text-slate-300">
+            {t('Żaden otwarty nabór nie pasuje do filtrów. Zakończone konkursy zwykle wracają co roku, więc zajrzyj też niżej.')}
+          </p>
+        )}
+      </section>
 
       {/* AI Grant Matcher & Reviewer */}
       <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              {t('Asystent Dopasowania i Recenzji Wniosków Grantowych AI')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Asystent grantowy AI')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               {t('Dobierz optymalny konkurs pod swój temat lub sprawdź szkic wniosku względem kryteriów oceny panelowej.')}
             </p>
           </div>
-          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
-            <button
-              type="button"
-              onClick={() => setAdvisorMode('match')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-                advisorMode === 'match'
-                  ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {t('Dobierz granty')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdvisorMode('review')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-                advisorMode === 'review'
-                  ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {t('Zrecenzuj szkic wniosku')}
-            </button>
-          </div>
+          <Segmented
+            label={t('Zadanie dla asystenta')}
+            value={advisorMode}
+            onChange={setAdvisorMode}
+            options={[
+              { id: 'match', label: t('Dobierz granty') },
+              { id: 'review', label: t('Zrecenzuj szkic wniosku') },
+            ]}
+          />
         </div>
 
         {aiError && (
@@ -186,119 +269,15 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
         )}
       </section>
 
-      {startedMsg && (
-        <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-center justify-between gap-4">
-          <span className="text-sm text-emerald-800 dark:text-emerald-300">{startedMsg}</span>
-          <button
-            type="button"
-            onClick={() => onNavigate('projects-budgets')}
-            className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 underline whitespace-nowrap"
-          >
-            {t('Przejdź do Projektów i Budżetów')}
-          </button>
-        </div>
+      {closedGrants.length > 0 && (
+        <details open={openGrants.length === 0 || search !== ''} className="group">
+          <summary className="inline-flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white list-none [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="w-5 h-5 transition-transform group-open:rotate-90" />
+            {t('Zakończone nabory')} {closedGrants.length}
+          </summary>
+          <div className="mt-3 bg-white dark:bg-card rounded-xl divide-y divide-slate-200 dark:divide-slate-800">{closedGrants.map(renderGrant)}</div>
+        </details>
       )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Szukaj programu (NCN, ERC, MNiSW, MSCA, NAWA, COST...)')}
-            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-card"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto">
-            {(['all', 'Krajowy (Polska)', 'Unia Europejska', 'Międzynarodowy'] as const).map((sc) => (
-              <button
-                key={sc}
-                type="button"
-                onClick={() => setScopeFilter(sc)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-                  scopeFilter === sc
-                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {sc === 'all' ? t('Wszystkie zasięgi') : t(sc)}
-              </button>
-            ))}
-          </div>
-
-          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto">
-            {(['all', 'PLN', 'EUR'] as const).map((cur) => (
-              <button
-                key={cur}
-                type="button"
-                onClick={() => setCurrencyFilter(cur)}
-                className={`px-2.5 py-1.5 text-xs font-mono font-medium rounded-full ${
-                  currencyFilter === cur
-                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                {cur === 'all' ? 'PLN/EUR' : cur}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Grants Catalog Table/List */}
-      <div className="bg-white dark:bg-card rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
-        {filteredGrants.map((grant) => (
-          <article key={grant.id} className="p-6 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-xs text-slate-500 dark:text-slate-300">
-                  {t(grant.scope)} · {t(grant.agency)} · {t(grant.discipline)}
-                </p>
-                <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-                  {t(grant.title)}
-                </h3>
-              </div>
-              <div className="md:text-right shrink-0 space-y-0.5">
-                <p className="font-mono text-sm font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-                  {t(grant.maxAmount)}
-                </p>
-                <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-300">
-                  {isGrantOpen(grant) ? t('Nabór do:') : t('Nabór zakończony:')} {grant.deadline}
-                </p>
-              </div>
-            </div>
-
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-4xl">
-              {t(grant.summary)}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-300">
-              {t('Adresaci:')}{' '}{t(grant.targetAudience)}{' '}{t('· Kwalifikowalność:')}{' '}{t(grant.eligibility)}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <button
-                type="button"
-                onClick={() => void handleCreateProjectFromGrant(grant)}
-                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full whitespace-nowrap"
-              >
-                {t('Rozpocznij projekt z tego grantu')}
-              </button>
-              <a
-                href={grant.officialUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
-              >
-                {t('Strona konkursu')}
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </article>
-        ))}
-      </div>
     </div>
   );
 };

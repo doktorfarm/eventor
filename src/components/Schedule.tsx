@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { UNIVERSITY_RESOURCES } from '../data/academicCatalog';
 import { daysFromToday, isoDate } from '../lib/dates';
+import { resourceTitle } from '../lib/events';
 import type { ResourceReservation } from '../types';
 import { locale, t } from '../lib/i18n';
 
@@ -31,8 +32,7 @@ export function resourceMark(name: string): { code: string; tone: string } {
   return { code: name.slice(0, 4).toUpperCase(), tone: 'toneNone' };
 }
 
-/** The name in the chosen language, without the room number, which the plate already shows. */
-export const resourceTitle = (name: string) => t(name).replace(/\s*\([A-Z]-\d+\)$/, '');
+export { resourceTitle };
 
 export const RoomPlate: React.FC<{ name: string }> = ({ name }) => {
   const { code, tone } = resourceMark(name);

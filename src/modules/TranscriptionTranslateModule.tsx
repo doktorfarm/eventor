@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { Copy, Download, Languages, Loader2, Mic, MicOff, Upload } from 'lucide-react';
 import { postAi } from '../lib/api';
 import { t } from '../lib/i18n';
@@ -173,14 +174,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          {t('Transkrypcja na Żywo i Automatyczne Tłumaczenia Akademickie')}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {t('Dyktuj wykłady, seminaria i wywiady na żywo, transkrybuj pliki audio za pomocą modelu Gemini Transcribe oraz tłumacz terminologię naukową na 6 języków.')}
-        </p>
-      </div>
+      <PageHeader module="transcription-translate" />
 
       {error && (
         <div className="p-3.5 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg">
@@ -276,8 +270,8 @@ export const TranscriptionTranslateModule: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              {t('Tekst źródłowy / Transkrypcja na żywo')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Tekst źródłowy')}
             </h2>
             <span className="text-xs font-mono text-slate-500 dark:text-slate-300">
               {transcript.split(/\s+/).filter(Boolean).length}{' '}{t('słów')}
@@ -294,8 +288,8 @@ export const TranscriptionTranslateModule: React.FC = () => {
 
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              {t('Automatyczne tłumaczenie (')}{targetLang})
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Tłumaczenie (')}{targetLang})
             </h2>
             <div className="flex items-center gap-3">
               {translatedText && (

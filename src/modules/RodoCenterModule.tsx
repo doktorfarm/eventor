@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { Bell, Download, ShieldCheck, Trash2, University } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -122,14 +123,7 @@ export const RodoCenterModule: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          {t('Centrum RODO, Prywatności i Integracji Uczelnianej (USOS / SSO)')}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {t('Twoje dane osobowe (e-mail, numer indeksu, zgody) są fizycznie odizolowane w chronionej podkolekcji prywatnej dostępnej wyłącznie dla Ciebie i Inspektora Ochrony Danych / Administratora.')}
-        </p>
-      </div>
+      <PageHeader module="rodo-center" />
 
       {savedNotice && (
         <div className="p-3.5 text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg">
@@ -143,9 +137,9 @@ export const RodoCenterModule: React.FC = () => {
           className="lg:col-span-7 bg-white dark:bg-card rounded-xl p-6 space-y-6"
         >
           <div className="space-y-4">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <University className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-              {t('Integracja z systemem uczelnianym (USOS / CAS / LDAP)')}
+              {t('Połączenie z systemem uczelni')}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block space-y-1.5">
@@ -185,9 +179,9 @@ export const RodoCenterModule: React.FC = () => {
           </div>
 
           <div className="space-y-3 pt-5 border-t border-slate-100 dark:border-slate-800">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-              {t('Zgody na przetwarzanie danych osobowych (RODO)')}
+              {t('Zgody na przetwarzanie danych')}
             </h2>
             <label className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
               <input
@@ -246,8 +240,8 @@ export const RodoCenterModule: React.FC = () => {
         {/* RODO Rights Panel */}
         <div className="lg:col-span-5 space-y-6">
           <div className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              {t('Realizacja praw osoby, której dane dotyczą')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Twoje prawa')}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {t('Zgodnie z rozporządzeniem RODO (UE) 2016/679 możesz w dowolnym momencie pobrać kopię swoich danych (Art. 20) lub zażądać ich natychmiastowego usunięcia (Art. 17 — prawo do bycia zapomnianym).')}
@@ -298,8 +292,8 @@ export const RodoCenterModule: React.FC = () => {
           </div>
 
           <div className="bg-white dark:bg-card rounded-xl p-6 space-y-3">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              {t('Rejestr operacji RODO (')}{auditLogs.length})
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Historia operacji (')}{auditLogs.length})
             </h2>
             {auditLogs.length === 0 ? (
               <p className="text-xs text-slate-500 dark:text-slate-300">{t('Brak zarejestrowanych zmian zgód RODO.')}</p>
