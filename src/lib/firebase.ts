@@ -1,6 +1,14 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import {
+  connectAuthEmulator,
+  getAuth,
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import {
+  connectFirestoreEmulator,
   doc,
   getDocFromServer,
   getFirestore,
@@ -32,6 +40,13 @@ export const db = dbInstance;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// Local testing only: `VITE_FIREBASE_EMULATORS=1 npm run dev`. Never in a build.
+const useEmulators = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === '1';
+if (useEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8085);
+}
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'krzysztofgolacki@gmail.com';
 
@@ -88,6 +103,12 @@ export function handleFirestoreError(
 }
 
 export async function signInWithGoogleSSO() {
+  if (useEmulators) {
+    // The auth emulator accepts an unsigned identity in place of Google's popup.
+    const email = localStorage.getItem('emulator_email') || 'student@example.com';
+    const identity = { sub: email, email, email_verified: true, name: email.split('@')[0] };
+    return signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify(identity)));
+  }
   return signInWithPopup(auth, googleProvider);
 }
 

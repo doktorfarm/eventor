@@ -71,7 +71,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await setDoc(profileRef, {
           uid,
           displayName: (firebaseUser.displayName || 'Użytkownik Akademicki').slice(0, 100),
-          academicTitle: adminFlag ? 'dr hab.' : 'mgr inż.',
           faculty: 'Wydział Elektroniki i Technik Informacyjnych',
           department: 'Katedra Systemów Inteligentnych',
           role: defaultRole,
@@ -97,15 +96,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const piiSnap = await getDoc(piiRef);
       if (!piiSnap.exists()) {
-        const generatedIndex = `USOS-${uid.slice(0, 6).toUpperCase()}`;
         await setDoc(piiRef, {
           uid,
           email: (firebaseUser.email || 'student@uczelnia.edu.pl').slice(0, 180),
-          studentIndexNumber: `31${Math.abs(uid.charCodeAt(0) * 137) % 9000 + 1000}`,
-          universitySystemId: generatedIndex,
-          rodoConsentProcessing: true,
-          rodoConsentNotifications: true,
-          rodoConsentAnalytics: true,
+          // RODO: consent must be given by the person, never ticked in advance.
+          rodoConsentProcessing: false,
+          rodoConsentNotifications: false,
+          rodoConsentAnalytics: false,
           pushEnabled: false,
           preferredLanguage: 'pl',
           createdAt: serverTimestamp(),
@@ -125,6 +122,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
+        // A new person signs in: hide the previous one until the data is ready.
+        setAuthReady(false);
         void ensureUserDocuments(firebaseUser).finally(() => setAuthReady(true));
       } else {
         setProfile(null);

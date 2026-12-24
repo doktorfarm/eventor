@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BookMarked, Check, Languages, Loader2 } from 'lucide-react';
+import { postAi } from '../lib/api';
 import { GRANT_KNOWLEDGE_BASE, LANGUAGE_FLASHCARDS } from '../data/academicCatalog';
 
 export const LanguagesAndGrantKBModule: React.FC = () => {
@@ -19,13 +20,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
     setError(null);
     setLoadingTutor(true);
     try {
-      const res = await fetch('/api/ai/language-tutor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetLanguage, taskType, userText }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd lektora AI.');
+      const data = await postAi('language-tutor', { targetLanguage, taskType, userText });
       setTutorOutput(data.response || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się uruchomić lektora językowego.');
@@ -40,22 +35,22 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
             Nauka Języków Obcych i Baza Wiedzy Grantowej
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Akademicki lektor AI dla abstraktów i wystąpień w językach obcych oraz praktyczne szablony pisania wniosków NCN, MNiSW i Horyzont Europa.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg self-start">
+        <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
           <button
             type="button"
             onClick={() => setActiveTab('languages')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
               activeTab === 'languages'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <Languages className="w-3.5 h-3.5" />
@@ -64,10 +59,10 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('grant-kb')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
               activeTab === 'grant-kb'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <BookMarked className="w-3.5 h-3.5" />
@@ -79,7 +74,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
       {activeTab === 'languages' ? (
         <div className="space-y-8">
           {/* AI Language Tutor */}
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+          <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
               Akademicki Lektor Językowy AI (Abstrakty, Granty, Konferencje)
             </h2>
@@ -132,7 +127,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
               <button
                 type="submit"
                 disabled={loadingTutor}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
               >
                 {loadingTutor && <Loader2 className="w-4 h-4 animate-spin" />}
                 {loadingTutor ? 'Opracowywanie materiału...' : 'Uruchom lektora AI'}
@@ -159,10 +154,10 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                     key={card.id}
                     type="button"
                     onClick={() => setRevealedIds((prev) => ({ ...prev, [card.id]: !prev[card.id] }))}
-                    className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-xl p-5 transition-colors flex flex-col justify-between gap-3 min-h-[168px]"
+                    className="text-left bg-white dark:bg-card border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-xl p-5 transition-colors flex flex-col justify-between gap-3 min-h-[168px]"
                   >
                     <div className="space-y-1.5">
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{card.language}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-300">{card.language}</p>
                       <p className="font-display text-base font-semibold text-slate-900 dark:text-white">
                         {card.term}
                       </p>
@@ -172,7 +167,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                         <p className="text-sm font-medium text-blue-700 dark:text-blue-400">
                           {card.translation}
                         </p>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 italic">
+                        <p className="text-xs text-slate-600 dark:text-slate-300 italic">
                           „{card.example}”
                         </p>
                       </div>
@@ -188,7 +183,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* KB List */}
-          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="lg:col-span-5 bg-white dark:bg-card rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
             {GRANT_KNOWLEDGE_BASE.map((item) => {
               const active = item.id === activeKb.id;
               return (
@@ -200,7 +195,7 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
                     active ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                   }`}
                 >
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-300">
                     {item.category} · {item.readTime} czytania
                   </p>
                   <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
@@ -212,9 +207,9 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
           </div>
 
           {/* Active Guide */}
-          <article className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+          <article className="lg:col-span-7 bg-white dark:bg-card rounded-xl p-6 space-y-5">
             <div className="space-y-1 pb-4 border-b border-slate-100 dark:border-slate-800">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-300">
                 {activeKb.category} · Czas lektury: {activeKb.readTime}
               </p>
               <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">

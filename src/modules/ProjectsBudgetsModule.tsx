@@ -9,6 +9,7 @@ import {
   listProjects,
   updateExpenseStatus,
 } from '../lib/firestoreService';
+import { daysFromToday } from '../lib/dates';
 import type { ProjectExpense, ResearchProject } from '../types';
 
 const CATEGORY_LABELS: Record<ProjectExpense['category'], string> = {
@@ -33,8 +34,8 @@ export const ProjectsBudgetsModule: React.FC = () => {
   const [fundingSource, setFundingSource] = useState('Narodowe Centrum Nauki');
   const [currency, setCurrency] = useState<'PLN' | 'EUR'>('PLN');
   const [totalBudget, setTotalBudget] = useState('140000');
-  const [startDate, setStartDate] = useState('2026-03-01');
-  const [endDate, setEndDate] = useState('2027-02-28');
+  const [startDate, setStartDate] = useState(() => daysFromToday(0));
+  const [endDate, setEndDate] = useState(() => daysFromToday(365));
   const [summary, setSummary] = useState('');
 
   // Expense form
@@ -102,10 +103,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
     if (!user || !selectedProject || !expTitle.trim() || !expAmount) return;
     setSubmitting(true);
     try {
-      await addProjectExpense(selectedProject.id, user.uid, selectedProject.spentBudget, {
+      await addProjectExpense(selectedProject.id, user.uid, {
         category: expCategory,
         title: expTitle,
-        invoiceNumber: expInvoice || `FV/2026/${Math.floor(100 + Math.random() * 900)}`,
+        invoiceNumber: expInvoice || `FV/${new Date().getFullYear()}/${Math.floor(100 + Math.random() * 900)}`,
         amount: Number(expAmount),
       });
       setExpTitle('');
@@ -119,9 +120,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
     }
   };
 
-  const handleApproveExpense = async (expenseId: string, status: 'approved' | 'rejected') => {
+  const handleApproveExpense = async (expense: ProjectExpense, status: 'approved' | 'rejected') => {
     if (!selectedProject || !user) return;
-    await updateExpenseStatus(selectedProject.id, expenseId, status);
+    await updateExpenseStatus(selectedProject.id, expense, status);
+    await loadProjects();
     const refreshed = await listProjectExpenses(selectedProject.id, user.uid, isAdmin);
     setExpenses(refreshed);
   };
@@ -134,7 +136,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
       konferencje: 0,
       uslugi: 0,
     };
-    expenses.forEach((exp) => {
+    expenses.filter((exp) => exp.status !== 'rejected').forEach((exp) => {
       totals[exp.category] = (totals[exp.category] || 0) + exp.amount;
     });
     return Object.entries(totals).map(([key, value]) => ({
@@ -150,17 +152,17 @@ export const ProjectsBudgetsModule: React.FC = () => {
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
             Projekty Naukowe, Budżety Grantowe i Rozliczenia
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Kontrola wydatkowania środków finansowych, księgowanie faktur w kategoriach kosztów oraz rozliczenia z kwesturą.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowProjectForm((v) => !v)}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           {showProjectForm ? 'Ukryj formularz' : 'Nowy projekt grantowy'}
@@ -169,20 +171,20 @@ export const ProjectsBudgetsModule: React.FC = () => {
 
       {/* Portfolio KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Aktywne projekty badawcze</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Aktywne projekty badawcze</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {projects.length}
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Łączny portfel finansowania</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Łączny portfel finansowania</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {totalPortfolioBudget.toLocaleString('pl-PL')} PLN/EUR
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Zaksięgowane wydatki i faktury</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Zaksięgowane wydatki i faktury</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
             {totalPortfolioSpent.toLocaleString('pl-PL')} PLN/EUR
           </p>
@@ -193,7 +195,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
       {showProjectForm && (
         <form
           onSubmit={handleCreateProject}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+          className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
           <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
             Rejestracja nowego projektu naukowego
@@ -286,14 +288,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowProjectForm(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 rounded-full"
             >
               Anuluj
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg"
+              className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
             >
               {submitting ? 'Zapisywanie...' : 'Utwórz projekt'}
             </button>
@@ -303,21 +305,21 @@ export const ProjectsBudgetsModule: React.FC = () => {
 
       {/* Projects Table + Selected Project Settlement Ledger */}
       {loading ? (
-        <div className="h-48 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse" />
+        <div className="h-48 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-card animate-pulse" />
       ) : projects.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
+        <div className="bg-white dark:bg-card rounded-xl p-10 text-center space-y-3">
           <Receipt className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
             Brak projektów badawczych w ewidencji
           </h3>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Dodaj swój pierwszy projekt grantowy, aby rozliczać faktury i monitorować wydatkowanie budżetu.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Project List */}
-          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="lg:col-span-5 bg-white dark:bg-card rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                 Lista projektów ({projects.length})
@@ -338,7 +340,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                     }`}
                   >
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-300">
                       {p.grantProgram} · {p.startDate} — {p.endDate}
                     </p>
                     <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
@@ -359,9 +361,9 @@ export const ProjectsBudgetsModule: React.FC = () => {
           {/* Selected Project Budget & Invoices */}
           {selectedProject && (
             <div className="lg:col-span-7 space-y-6">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+              <div className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
                 <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-300">
                     {selectedProject.fundingSource} · {selectedProject.grantProgram}
                   </p>
                   <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white mt-0.5">
@@ -374,16 +376,16 @@ export const ProjectsBudgetsModule: React.FC = () => {
 
                 {/* Budget Distribution Chart */}
                 <div className="pt-2">
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-3">
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-3">
                     Struktura zaksięgowanych kosztów wg kategorii ({selectedProject.currency})
                   </p>
                   <div className="h-44 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData}>
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#64748B" />
-                        <YAxis tick={{ fontSize: 11 }} stroke="#64748B" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="var(--color-slate-400)" />
+                        <YAxis tick={{ fontSize: 11 }} stroke="var(--color-slate-400)" />
                         <Tooltip />
-                        <Bar dataKey="kwota" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="kwota" fill="var(--color-blue-600)" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -433,12 +435,12 @@ export const ProjectsBudgetsModule: React.FC = () => {
                         value={expAmount}
                         onChange={(e) => setExpAmount(e.target.value)}
                         placeholder={`Kwota (${selectedProject.currency})`}
-                        className="flex-1 px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        className="flex-1 min-w-0 px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                       />
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg whitespace-nowrap"
+                        className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full whitespace-nowrap"
                       >
                         Zaksięguj
                       </button>
@@ -452,14 +454,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
                     Ewidencja faktur i rozliczeń ({expenses.length})
                   </h3>
                   {expenses.length === 0 ? (
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                    <p className="text-sm text-slate-500 dark:text-slate-300">
                       Nie dodano jeszcze szczegółowych pozycji faktur dla tego projektu.
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="text-left text-xs text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                          <tr className="text-left text-xs text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                             <th className="py-2 pr-3 font-medium">Pozycja i kategoria</th>
                             <th className="py-2 px-3 font-medium">Faktura</th>
                             <th className="py-2 px-3 font-medium text-right">Kwota</th>
@@ -471,7 +473,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                             <tr key={exp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                               <td className="py-2.5 pr-3">
                                 <div className="font-medium text-slate-900 dark:text-white">{exp.title}</div>
-                                <div className="text-xs text-slate-500">{CATEGORY_LABELS[exp.category]}</div>
+                                <div className="text-xs text-slate-500 dark:text-slate-300">{CATEGORY_LABELS[exp.category]}</div>
                               </td>
                               <td className="py-2.5 px-3 font-mono text-xs text-slate-600 dark:text-slate-300">
                                 {exp.invoiceNumber}
@@ -484,14 +486,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
                                   <div className="inline-flex items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={() => void handleApproveExpense(exp.id, 'approved')}
+                                      onClick={() => void handleApproveExpense(exp, 'approved')}
                                       className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline"
                                     >
                                       Zatwierdź
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => void handleApproveExpense(exp.id, 'rejected')}
+                                      onClick={() => void handleApproveExpense(exp, 'rejected')}
                                       className="text-red-600 dark:text-red-400 font-medium hover:underline"
                                     >
                                       Odrzuć

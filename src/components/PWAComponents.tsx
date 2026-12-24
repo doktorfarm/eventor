@@ -13,7 +13,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={() => void install()}
-        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5" />
         Zainstaluj aplikację
@@ -27,7 +27,7 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
           Zainstaluj na iOS
@@ -35,7 +35,7 @@ export const PWAInstallButton: React.FC = () => {
 
         {showIOSGuide && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-            <div className="w-full max-w-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <div className="w-full max-w-sm rounded-xl bg-white dark:bg-card border border-slate-200 dark:border-slate-800 p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Instalacja AkademiaOS na iPhone / iPad
@@ -44,7 +44,7 @@ export const PWAInstallButton: React.FC = () => {
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Zamknij"
-                  className="p-1 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+                  className="p-1 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -57,7 +57,7 @@ export const PWAInstallButton: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="w-full py-2 text-sm font-medium bg-slate-900 text-white dark:bg-blue-600 rounded-lg hover:bg-slate-800"
+                className="w-full py-2 text-sm font-medium bg-slate-900 text-white dark:bg-blue-600 rounded-full hover:bg-slate-800"
               >
                 Rozumiem
               </button>
@@ -80,7 +80,7 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-medium text-white shadow-lg"
+      className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span>Tryb offline — korzystasz z lokalnej pamięci podręcznej. Zmiany zsynchronizują się po powrocie sieci.</span>

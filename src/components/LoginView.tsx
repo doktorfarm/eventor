@@ -1,6 +1,23 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, ShieldCheck, University } from 'lucide-react';
+import { FileText, GraduationCap, Mic, Search, ShieldCheck, University } from 'lucide-react';
+import campusUrl from '../assets/campus.svg';
+import { daysFromToday } from '../lib/dates';
+import { formatDay, RoomPlate, resourceTitle } from './Schedule';
 import { PWAInstallButton } from './PWAComponents';
+
+const SAMPLE_DAY = [
+  { start: '09:00', end: '11:00', room: 'Laboratorium Robotyki i Fotoniki (L-108)', what: 'Testy prototypu, koło robotyki' },
+  { start: '11:30', end: '13:00', room: 'Sala Seminaryjna Koła Naukowego (B-204)', what: 'Spotkanie zespołu grantowego' },
+  { start: '14:00', end: '15:30', room: 'Studio Podcastowe i Nagrań (C-012)', what: 'Nagranie z zaproszonym gościem' },
+  { start: '16:00', end: '18:00', room: 'Stacja Obliczeniowa GPU (2x RTX 5090 / 192 GB RAM)', what: 'Trening modelu' },
+];
+
+const FEATURES = [
+  { icon: Search, title: 'Koła i granty', text: 'Nabór członków, budżety projektów i wyszukiwarka grantów z Polski i UE.' },
+  { icon: Mic, title: 'Studio AI', text: 'Podcasty z artykułów, prezentacje, transkrypcja i tłumaczenia.' },
+  { icon: FileText, title: 'Raporty', text: 'Roczne sprawozdania dla dziekanatu przygotowane z danych koła.' },
+  { icon: ShieldCheck, title: 'Prywatność', text: 'Dane osobowe są oddzielone od profilu, a o zgodach decydujesz Ty.' },
+];
 
 interface LoginViewProps {
   onLogin: () => Promise<void>;
@@ -9,7 +26,6 @@ interface LoginViewProps {
 export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const handleSignIn = async () => {
     setError(null);
@@ -28,149 +44,94 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-      {/* Clean 3-zone Top Bar */}
-      <header className="w-full border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <div className="intro relative isolate overflow-hidden text-white lg:min-h-[92vh] flex flex-col">
+        <img
+          src={campusUrl}
+          alt=""
+          className="absolute -z-10 bottom-0 right-0 w-[860px] max-w-none translate-x-10 pointer-events-none"
+        />
+        <header className="w-full max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+          <span className="flex items-center gap-2.5 font-display text-xl font-bold whitespace-nowrap">
+            <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-white text-blue-700">
+              <GraduationCap className="w-5 h-5" />
+            </span>
             AkademiaOS
           </span>
-
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <a href="#funkcje" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              Koła i Granty
-            </a>
-            <a href="#ai" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              Studio AI
-            </a>
-            <a href="#rodo" className="hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0">
-              Zgodność RODO
-            </a>
-          </nav>
-
           <div className="flex items-center gap-3 shrink-0">
-            <PWAInstallButton />
+            <span className="hidden sm:inline-flex">
+              <PWAInstallButton />
+            </span>
             <button
               type="button"
               onClick={handleSignIn}
               disabled={loading}
-              className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="px-5 py-2.5 text-sm font-semibold bg-white text-blue-800 hover:bg-blue-100 disabled:opacity-60 rounded-full whitespace-nowrap"
             >
-              {loading ? 'Logowanie...' : 'Zaloguj przez SSO'}
+              {loading ? 'Logowanie...' : 'Zaloguj się'}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Split Hero */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-12 lg:py-16 space-y-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-          <div className="lg:col-span-6 flex flex-col justify-between space-y-8 py-2">
-            <div className="space-y-5">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                System Uczelniany · USOS / CAS SSO · Zgodność z RODO · Tryb Offline PWA
-              </p>
-              <h1 className="font-display text-4xl lg:text-[2.75rem] font-bold tracking-tight leading-[1.12] text-slate-950 dark:text-white max-w-xl">
-                Zarządzanie kołami naukowymi, grantami i badaniami w jednym miejscu
-              </h1>
-              <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                Kompleksowa platforma dla studentów, badaczy i dziekanatów polskich uczelni.
-                Organizuj projekty i budżety grantowe, rezerwuj laboratoria, generuj sprawozdania
-                dla dziekanatu oraz twórz dwugłosowe podcasty i prezentacje naukowe wspierane przez AI.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {error && (
-                <div className="p-3.5 text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg">
-                  {error}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-4">
-                <button
-                  type="button"
-                  onClick={handleSignIn}
-                  disabled={loading}
-                  className="inline-flex items-center gap-2.5 px-6 py-3 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                >
-                  <University className="w-4 h-4" />
-                  {loading ? 'Uwierzytelnianie...' : 'Zaloguj kontem uczelnianym / Google'}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Po zalogowaniu powiążesz swój numer indeksu USOS, wybierzesz uprawnienia RODO i uzyskasz dostęp do spersonalizowanego pulpitu naukowca.
-              </p>
-            </div>
-          </div>
-
-          <div className="lg:col-span-6 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[340px]">
-            {!imgFailed ? (
-              <img
-                src="/src/assets/images/campus_science_hub_1798108375772.jpg"
-                alt="Nowoczesne atrium centrum badań i kół naukowych na uczelni wyższej"
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-gradient-to-br from-slate-800 to-slate-950 text-slate-200">
-                <BookOpen className="w-10 h-10 mb-3 text-blue-400" />
-                <span className="font-display text-lg font-semibold">AkademiaOS Campus Hub</span>
+        <main className="flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+          <div className="space-y-6">
+            <h1 className="text-[2rem] sm:text-5xl lg:text-[3.4rem] font-extrabold leading-[1.06]">
+              Twoje koło naukowe w jednym miejscu.
+            </h1>
+            <p className="text-lg text-blue-100 leading-relaxed max-w-md">
+              Rezerwuj sale i sprzęt, prowadź projekty i budżety, szukaj grantów i przygotuj raport dla dziekanatu.
+            </p>
+            {error && (
+              <div role="alert" className="p-3.5 text-sm text-red-800 bg-red-50 rounded-lg max-w-md">
+                {error}
               </div>
             )}
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent p-6">
-              <p className="text-sm font-medium text-white">
-                Zintegrowane środowisko badawcze dla polskich szkół wyższych
-              </p>
-              <p className="text-xs text-slate-200 mt-1">
-                NCN · NCBR · MNiSW · NAWA · FNP · Horyzont Europa · Erasmus+ · COST
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={handleSignIn}
+              disabled={loading}
+              className="inline-flex items-center gap-2.5 px-6 py-3.5 font-semibold bg-white text-blue-800 hover:bg-blue-100 disabled:opacity-60 rounded-full"
+            >
+              <University className="w-5 h-5" />
+              {loading ? 'Logowanie...' : 'Zaloguj się kontem Google'}
+            </button>
           </div>
-        </div>
 
-        {/* Full-Width 4-Column Capabilities Strip */}
-        <section
-          id="funkcje"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-8 border-t border-slate-200 dark:border-slate-800"
-        >
-          <div className="space-y-2">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              01. Koła, Projekty i Budżety
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Nabór członków, rozliczanie faktur grantowych, rezerwacje sal oraz automatyczne raporty roczne dla dziekanatu.
-            </p>
+          <section className="bg-white dark:bg-card text-slate-900 dark:text-white rounded-[32px] p-5 sm:p-6" aria-label="Przykładowy plan dnia">
+            <div className="flex items-center justify-between gap-3 pb-3">
+              <h2 className="text-lg font-bold">{formatDay(daysFromToday(0))}</h2>
+              <span className="px-3 py-1 text-xs font-semibold rounded-full bg-blue-100 dark:bg-slate-800 text-blue-800 dark:text-blue-300">
+                Przykład
+              </span>
+            </div>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {SAMPLE_DAY.map((s) => (
+                <li key={s.start} className="py-3.5 flex items-center gap-3.5">
+                  <span className="w-12 shrink-0 tabular-nums leading-tight">
+                    {s.start}
+                    <span className="block text-xs text-slate-500 dark:text-slate-300">{s.end}</span>
+                  </span>
+                  <RoomPlate name={s.room} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold truncate">{resourceTitle(s.room).split(' (')[0]}</span>
+                    <span className="block text-sm text-slate-500 dark:text-slate-300 truncate">{s.what}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </main>
+      </div>
+
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 py-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {FEATURES.map(({ icon: Icon, title, text }) => (
+          <div key={title} className="bg-white dark:bg-card rounded-xl p-6 space-y-2">
+            <Icon className="w-5 h-5 text-blue-700 dark:text-blue-300" />
+            <h2 className="text-base font-bold">{title}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{text}</p>
           </div>
-          <div className="space-y-2">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              02. Baza Grantów Polska i UE
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Wyszukiwarka funduszy krajowych i unijnych, doradca wniosków AI, baza wiedzy grantowej i moduł języków obcych.
-            </p>
-          </div>
-          <div id="ai" className="space-y-2">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              03. Podcasty AI i Prezentacje
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Automatyczne nagrania dwugłosowe z artykułów naukowych, planowanie gości, trener prezentacji oraz transkrypcja i tłumaczenia na żywo.
-            </p>
-          </div>
-          <div id="rodo" className="space-y-2">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
-              04. RODO, Analityka i Offline
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Izolacja danych osobowych zgodnie z RODO, powiadomienia push w czasie rzeczywistym, grywalizacja i działanie offline PWA.
-            </p>
-          </div>
-        </section>
-      </main>
+        ))}
+      </section>
     </div>
   );
 };

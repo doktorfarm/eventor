@@ -405,6 +405,7 @@ service cloud.firestore {
           isValidProjectExpense(incoming()) &&
           incoming().projectId == projectId &&
           incoming().ownerId == request.auth.uid &&
+          (incoming().status in ['draft', 'submitted'] || isAdmin()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/projects/$(projectId)) &&
@@ -419,6 +420,7 @@ service cloud.firestore {
             isAdmin() ||
             (existing().ownerId == request.auth.uid &&
               existing().status != 'approved' &&
+              incoming().status in ['draft', 'submitted'] &&
               incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'invoiceNumber', 'amount', 'status', 'updatedAt']))
           );
         allow delete: if isValidId(projectId) && isValidId(expenseId) &&

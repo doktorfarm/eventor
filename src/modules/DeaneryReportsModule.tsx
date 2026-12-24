@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileCheck2, FileText, Loader2 } from 'lucide-react';
+import { currentAcademicYear } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import {
   approveDeaneryReport,
@@ -15,7 +17,7 @@ export const DeaneryReportsModule: React.FC = () => {
   const { user, profile, isAdmin } = useAuth();
   const [reports, setReports] = useState<DeaneryReport[]>([]);
   const [circleName, setCircleName] = useState('Koło Naukowe Sztucznej Inteligencji i Robotyki');
-  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const [academicYear, setAcademicYear] = useState(() => currentAcademicYear());
   const [highlights, setHighlights] = useState('');
   const [generatedText, setGeneratedText] = useState('');
   const [generating, setGenerating] = useState(false);
@@ -47,19 +49,13 @@ export const DeaneryReportsModule: React.FC = () => {
     setError(null);
     setGenerating(true);
     try {
-      const res = await fetch('/api/ai/deanery-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('deanery-report', {
           circleName,
           academicYear,
           faculty: profile?.faculty,
           metricsSummary: metricsSnapshot,
           highlights,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd generowania raportu.');
+        });
       setGeneratedText(data.reportText || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Nie udało się wygenerować raportu.');
@@ -99,22 +95,22 @@ export const DeaneryReportsModule: React.FC = () => {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
           Automatyczne Raporty z Działalności dla Dziekanatu
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Synteza danych z projektów, rozliczeń budżetowych i dorobku publikacyjnego w gotowy dokument sprawozdawczy do złożenia w dziekanacie.
         </p>
       </div>
 
       {/* Generator Panel */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+      <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
               Generator sprawozdania dziekanatowego
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+            <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
               Dane źródłowe z bazy: {metricsSnapshot || 'Wczytywanie wskaźników...'}
             </p>
           </div>
@@ -165,7 +161,7 @@ export const DeaneryReportsModule: React.FC = () => {
             type="button"
             onClick={() => void handleGenerateAIReport()}
             disabled={generating}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
           >
             {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
             {generating ? 'Syntetyzowanie sprawozdania...' : 'Wygeneruj raport dla dziekanatu'}
@@ -189,7 +185,7 @@ export const DeaneryReportsModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => exportMarkdown(`Raport_${academicYear}_${circleName}`, generatedText)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Download className="w-3.5 h-3.5" />
                 Pobierz Markdown
@@ -198,7 +194,7 @@ export const DeaneryReportsModule: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveReport('draft')}
-                className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-lg"
+                className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full"
               >
                 Zapisz jako szkic
               </button>
@@ -206,7 +202,7 @@ export const DeaneryReportsModule: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveReport('submitted')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 Przekaż do Dziekanatu
@@ -217,14 +213,14 @@ export const DeaneryReportsModule: React.FC = () => {
       </section>
 
       {/* Archive Table */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
             Archiwum sprawozdań dziekanatowych ({reports.length})
           </h2>
         </div>
         {reports.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-300">
             Nie zapisano jeszcze żadnego sprawozdania rocznego.
           </div>
         ) : (
@@ -232,11 +228,11 @@ export const DeaneryReportsModule: React.FC = () => {
             {reports.map((rep) => (
               <div key={rep.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 font-mono">
+                  <p className="text-xs text-slate-500 dark:text-slate-300 font-mono">
                     {rep.academicYear} · {rep.circleName}
                   </p>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{rep.title}</h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 max-w-2xl">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 max-w-2xl">
                     {rep.summaryText}
                   </p>
                 </div>
@@ -267,7 +263,7 @@ export const DeaneryReportsModule: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void approveDeaneryReport(rep.id).then(loadReportsAndStats)}
-                      className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md"
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full"
                     >
                       Zatwierdź
                     </button>

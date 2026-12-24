@@ -5,6 +5,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
+  increment,
   limit,
   query,
   serverTimestamp,
@@ -13,6 +15,8 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
+import { daysFromToday, isGrantOpen, isoDate, sortGrants } from './dates';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
   AuditLog,
@@ -74,19 +78,30 @@ export async function sendSmartNotification(
       createdAt: serverTimestamp(),
     });
 
-    if (
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      Notification.permission === 'granted'
-    ) {
-      new Notification(title, {
-        body,
-        icon: '/pwa-192x192.png',
-        tag: `akademia-${category}`,
-      });
-    }
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
+  }
+
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const options = { body, icon: '/pwa-192x192.png', tag: `akademia-${category}` };
+  try {
+    // Chrome on Android only shows notifications through the service worker.
+    const registration = await navigator.serviceWorker?.getRegistration();
+    if (registration) await registration.showNotification(title, options);
+    else new Notification(title, options);
+  } catch (err) {
+    console.warn('Nie udało się pokazać powiadomienia:', err);
+  }
+}
+
+/**
+ * XP and the confirmation that follow a saved item. The item is already in the
+ * database, so a failure here must not be reported as a failed save: people
+ * would send the form again and create a duplicate.
+ */
+async function afterSave(...steps: Promise<unknown>[]) {
+  for (const result of await Promise.allSettled(steps)) {
+    if (result.status === 'rejected') console.warn('Zapisano bez XP lub powiadomienia:', result.reason);
   }
 }
 
@@ -158,12 +173,14 @@ export async function createCircle(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 60);
-    await sendSmartNotification(
-      ownerId,
-      `Utworzono koło naukowe ${clip(payload.acronym, 20)}`,
-      `Koło „${clip(payload.name, 100)}” zostało zarejestrowane i jest gotowe na nabór członków.`,
-      'circle'
+    await afterSave(
+      awardUserXP(ownerId, 60),
+      sendSmartNotification(
+        ownerId,
+        `Utworzono koło naukowe ${clip(payload.acronym, 20)}`,
+        `Koło „${clip(payload.name, 100)}” zostało zarejestrowane i jest gotowe na nabór członków.`,
+        'circle'
+      )
     );
     return docRef.id;
   } catch (err) {
@@ -179,6 +196,18 @@ export async function updateCircleStatusOrRecruitment(
   try {
     await updateDoc(doc(db, 'circles', circleId), {
       ...updates,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function addCircleMember(circleId: string) {
+  const path = `circles/${circleId}`;
+  try {
+    await updateDoc(doc(db, 'circles', circleId), {
+      membersCount: increment(1),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -204,12 +233,14 @@ export async function submitCircleApplication(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(applicantId, 30);
-    await sendSmartNotification(
-      applicantId,
-      'Wysłano zgłoszenie rekrutacyjne',
-      'Twoje zgłoszenie do koła naukowego oczekuje na akceptację opiekuna.',
-      'circle'
+    await afterSave(
+      awardUserXP(applicantId, 30),
+      sendSmartNotification(
+        applicantId,
+        'Wysłano zgłoszenie rekrutacyjne',
+        'Twoje zgłoszenie do koła naukowego oczekuje na akceptację opiekuna.',
+        'circle'
+      )
     );
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
@@ -299,12 +330,14 @@ export async function createProject(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 80);
-    await sendSmartNotification(
-      ownerId,
-      'Nowy projekt badawczy uruchomiony',
-      `Projekt „${clip(payload.title, 100)}” (${payload.grantProgram}) został dodany do ewidencji budżetowej.`,
-      'budget'
+    await afterSave(
+      awardUserXP(ownerId, 80),
+      sendSmartNotification(
+        ownerId,
+        'Nowy projekt badawczy uruchomiony',
+        `Projekt „${clip(payload.title, 100)}” (${payload.grantProgram}) został dodany do ewidencji budżetowej.`,
+        'budget'
+      )
     );
     return ref.id;
   } catch (err) {
@@ -332,7 +365,6 @@ export async function listProjectExpenses(projectId: string, uid: string, isAdmi
 export async function addProjectExpense(
   projectId: string,
   ownerId: string,
-  currentSpent: number,
   payload: {
     category: ProjectExpense['category'];
     title: string;
@@ -343,7 +375,9 @@ export async function addProjectExpense(
   const path = `projects/${projectId}/expenses`;
   try {
     const amountNum = Math.max(0.01, Number(payload.amount) || 0.01);
-    await addDoc(collection(db, 'projects', projectId, 'expenses'), {
+    // One batch, so the expense and the project total can never disagree.
+    const batch = writeBatch(db);
+    batch.set(doc(collection(db, 'projects', projectId, 'expenses')), {
       projectId,
       ownerId,
       category: payload.category,
@@ -354,11 +388,12 @@ export async function addProjectExpense(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await updateDoc(doc(db, 'projects', projectId), {
-      spentBudget: Number((currentSpent + amountNum).toFixed(2)),
+    batch.update(doc(db, 'projects', projectId), {
+      spentBudget: increment(amountNum),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 25);
+    await batch.commit();
+    await afterSave(awardUserXP(ownerId, 25));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
   }
@@ -366,15 +401,24 @@ export async function addProjectExpense(
 
 export async function updateExpenseStatus(
   projectId: string,
-  expenseId: string,
-  status: ProjectExpense['status']
+  expense: ProjectExpense,
+  status: 'approved' | 'rejected'
 ) {
-  const path = `projects/${projectId}/expenses/${expenseId}`;
+  const path = `projects/${projectId}/expenses/${expense.id}`;
   try {
-    await updateDoc(doc(db, 'projects', projectId, 'expenses', expenseId), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'projects', projectId, 'expenses', expense.id), {
       status,
       updatedAt: serverTimestamp(),
     });
+    // A rejected invoice was never spent, so give the money back to the budget.
+    if (status === 'rejected') {
+      batch.update(doc(db, 'projects', projectId), {
+        spentBudget: increment(-expense.amount),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -387,10 +431,40 @@ export async function listReservations(): Promise<ResourceReservation[]> {
     const q = query(
       collection(db, path),
       where('status', 'in', ['pending', 'confirmed']),
-      limit(60)
+      limit(300)
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceReservation, 'id'>) }));
+    const today = isoDate(new Date());
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceReservation, 'id'>) }))
+      .filter((r) => r.date >= today)
+      .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+/** Asks the server for bookings of one resource on one day that overlap a slot. */
+export async function findReservationConflict(slot: {
+  resourceName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}): Promise<ResourceReservation | undefined> {
+  const path = 'reservations';
+  try {
+    const snap = await getDocsFromServer(
+      query(
+        collection(db, path),
+        where('resourceName', '==', slot.resourceName),
+        where('date', '==', slot.date),
+        where('status', 'in', ['pending', 'confirmed']),
+        limit(100)
+      )
+    );
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceReservation, 'id'>) }))
+      .find((r) => r.startTime < slot.endTime && r.endTime > slot.startTime);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, path);
   }
@@ -427,12 +501,14 @@ export async function createReservation(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 20);
-    await sendSmartNotification(
-      ownerId,
-      `Potwierdzono rezerwację: ${clip(payload.resourceName, 80)}`,
-      `Termin: ${payload.date}, godz. ${payload.startTime}–${payload.endTime}.`,
-      'reservation'
+    await afterSave(
+      awardUserXP(ownerId, 20),
+      sendSmartNotification(
+        ownerId,
+        `Potwierdzono rezerwację: ${clip(payload.resourceName, 80)}`,
+        `Termin: ${payload.date}, godz. ${payload.startTime}–${payload.endTime}.`,
+        'reservation'
+      )
     );
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
@@ -499,7 +575,7 @@ export async function createPublication(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 70);
+    await afterSave(awardUserXP(ownerId, 70));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
   }
@@ -552,12 +628,14 @@ export async function createPodcastEpisode(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 65);
-    await sendSmartNotification(
-      ownerId,
-      'Zapisano odcinek podcastu naukowego',
-      `Odcinek „${clip(payload.title, 90)}” został dodany do Studia Podcastów AI.`,
-      'podcast'
+    await afterSave(
+      awardUserXP(ownerId, 65),
+      sendSmartNotification(
+        ownerId,
+        'Zapisano odcinek podcastu naukowego',
+        `Odcinek „${clip(payload.title, 90)}” został dodany do Studia Podcastów AI.`,
+        'podcast'
+      )
     );
     return ref.id;
   } catch (err) {
@@ -565,11 +643,11 @@ export async function createPodcastEpisode(
   }
 }
 
-export async function incrementPodcastPlays(podcastId: string, currentPlays: number) {
+export async function incrementPodcastPlays(podcastId: string) {
   const path = `podcasts/${podcastId}`;
   try {
     await updateDoc(doc(db, 'podcasts', podcastId), {
-      playsCount: currentPlays + 1,
+      playsCount: increment(1),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -657,7 +735,7 @@ export async function createPresentation(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 55);
+    await afterSave(awardUserXP(ownerId, 55));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
   }
@@ -699,7 +777,7 @@ export async function createDeaneryReport(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await awardUserXP(ownerId, 50);
+    await afterSave(awardUserXP(ownerId, 50));
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
   }
@@ -735,13 +813,42 @@ export async function listLeaderboardUsers(): Promise<UserProfile[]> {
   }
 }
 
-export async function updateUserRoleByAdmin(uid: string, role: UserProfile['role']) {
+/** Ids of the people in the admin registry, which is what the rules check. */
+export async function listAdminIds(): Promise<string[]> {
+  const path = 'admins';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(100)));
+    return snap.docs.map((d) => d.id);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Admin rights come from `/admins/{uid}`; the role on the profile is only a
+ * label. One batch keeps the two in step and leaves a trace in the audit log.
+ */
+export async function updateUserRoleByAdmin(actorId: string, uid: string, role: UserProfile['role']) {
   const path = `users/${uid}`;
   try {
-    await updateDoc(doc(db, 'users', uid), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', uid), {
       role,
       updatedAt: serverTimestamp(),
     });
+    if (role === 'admin') {
+      batch.set(doc(db, 'admins', uid), { uid, grantedBy: actorId, createdAt: serverTimestamp() });
+    } else {
+      batch.delete(doc(db, 'admins', uid));
+    }
+    batch.set(doc(collection(db, 'auditLogs')), {
+      actorId,
+      action: 'USER_ROLE_CHANGED',
+      resourceType: 'users',
+      details: `Nowa rola użytkownika ${uid}: ${role}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -785,6 +892,21 @@ export async function anonymizeAndEraseUserData(uid: string) {
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
+}
+
+/** Reminder about the nearest call that is still open. */
+export function grantReminder(): { title: string; body: string } {
+  const next = sortGrants(POLISH_AND_EU_GRANTS)[0];
+  if (!isGrantOpen(next)) {
+    return {
+      title: 'Sprawdź nowe nabory grantowe',
+      body: 'Wszystkie nabory w katalogu są zakończone. Sprawdź terminy na stronach instytucji.',
+    };
+  }
+  return {
+    title: 'Najbliższy nabór grantowy',
+    body: `${next.title}: termin ${next.deadline}. Sprawdź szczegóły w wyszukiwarce grantów.`,
+  };
 }
 
 // Explicit one-time university starter dataset seeding (<= 8 docs, user-triggered only)
@@ -870,7 +992,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
     location: 'Pawilon Laboratoryjny, I p.',
     requesterName: clip(displayName, 100),
     circleName: 'KNSIR',
-    date: '2026-12-28',
+    date: daysFromToday(1),
     startTime: '14:00',
     endTime: '17:00',
     purpose: 'Kalibracja kamery termowizyjnej i testy napędu prototypu.',
@@ -904,7 +1026,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
     category: 'Granty i Kariera',
     sourceArticleTitle: 'Przewodnik oceny wniosków w panelach ST i NZ 2026',
     scriptText: 'Prowadzący: Witamy w podcaście AkademiaOS. Dziś rozmawiamy o tym, jak młodzi badacze mogą skutecznie zaplanować pierwszy wniosek PRELUDIUM.\nGość: Kluczem jest jasno postawiona hipoteza badawcza i realistyczny plan zarządzania ryzykiem już w opisie skróconym.',
-    scheduledDate: '2026-12-29',
+    scheduledDate: daysFromToday(2),
     status: 'published',
     playsCount: 142,
     durationMinutes: 14,
@@ -915,8 +1037,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
   const n1 = doc(collection(db, 'notifications'));
   batch.set(n1, {
     userId: uid,
-    title: 'Zbliża się nabór NCN OPUS & PRELUDIUM',
-    body: 'Sprawdź wyszukiwarkę grantów i skorzystaj z doradcy AI, aby zweryfikować opis skrócony wniosku.',
+    ...grantReminder(),
     category: 'grant',
     priority: 'high',
     read: false,

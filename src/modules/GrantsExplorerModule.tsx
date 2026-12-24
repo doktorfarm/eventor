@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ExternalLink, Loader2, Search } from 'lucide-react';
+import { daysFromToday, firstAmount, isGrantOpen, sortGrants } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import { awardUserXP, createProject } from '../lib/firestoreService';
@@ -24,7 +26,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
   const [aiError, setAiError] = useState<string | null>(null);
   const [startedMsg, setStartedMsg] = useState<string | null>(null);
 
-  const filteredGrants = POLISH_AND_EU_GRANTS.filter((g) => {
+  const filteredGrants = sortGrants(POLISH_AND_EU_GRANTS).filter((g) => {
     const q = search.toLowerCase();
     const matchText =
       g.title.toLowerCase().includes(q) ||
@@ -44,18 +46,12 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
     setAiError(null);
     setLoadingAi(true);
     try {
-      const res = await fetch('/api/ai/grant-advisor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('grant-advisor', {
           mode: advisorMode,
           topic,
           applicantRole: profile?.role === 'student' ? 'student / koło naukowe' : 'naukowiec / doktorant',
           budgetNeed,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd analizy grantowej.');
+        });
       setAiResult(data.advice || '');
       if (user) {
         await awardUserXP(user.uid, 35);
@@ -69,15 +65,15 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
 
   const handleCreateProjectFromGrant = async (grant: GrantOpportunity) => {
     if (!user) return;
-    const numericEstimate = parseInt(grant.maxAmount.replace(/\D/g, ''), 10) || 100000;
+    const numericEstimate = firstAmount(grant.maxAmount) ?? 100000;
     await createProject(user.uid, {
       title: `Wniosek badawczy: ${grant.title}`,
       grantProgram: grant.title,
       fundingSource: grant.agency,
       currency: grant.currency,
       totalBudget: numericEstimate,
-      startDate: '2026-10-01',
-      endDate: '2028-09-30',
+      startDate: daysFromToday(0),
+      endDate: daysFromToday(730),
       summary: grant.summary,
     });
     setStartedMsg(`Utworzono roboczy projekt grantowy dla „${grant.title}”.`);
@@ -86,33 +82,33 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
           Wyszukiwarka Grantów — Polska, Unia Europejska i Świat
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Aktualny przegląd krajowych (NCN, NCBR, MNiSW, FNP, NAWA) oraz unijnych i międzynarodowych funduszy (Horyzont Europa, ERC, MSCA, COST, Erasmus+, DAAD, Fulbright) dla polskich uczelni.
         </p>
       </div>
 
       {/* AI Grant Matcher & Reviewer */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+      <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
               Asystent Dopasowania i Recenzji Wniosków Grantowych AI
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               Dobierz optymalny konkurs pod swój temat lub sprawdź szkic wniosku względem kryteriów oceny panelowej.
             </p>
           </div>
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg self-start">
+          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
             <button
               type="button"
               onClick={() => setAdvisorMode('match')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
                 advisorMode === 'match'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                  : 'text-slate-600 dark:text-slate-300'
               }`}
             >
               Dobierz granty
@@ -120,10 +116,10 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             <button
               type="button"
               onClick={() => setAdvisorMode('review')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
                 advisorMode === 'review'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                  : 'text-slate-600 dark:text-slate-300'
               }`}
             >
               Zrecenzuj szkic wniosku
@@ -173,7 +169,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
               <button
                 type="submit"
                 disabled={loadingAi}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
               >
                 {loadingAi && <Loader2 className="w-4 h-4 animate-spin" />}
                 {loadingAi ? 'Analizowanie...' : advisorMode === 'match' ? 'Znajdź dopasowanie' : 'Oceń wniosek'}
@@ -211,20 +207,20 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Szukaj programu (NCN, ERC, MNiSW, MSCA, NAWA, COST...)"
-            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-card"
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto">
             {(['all', 'Krajowy (Polska)', 'Unia Europejska', 'Międzynarodowy'] as const).map((sc) => (
               <button
                 key={sc}
                 type="button"
                 onClick={() => setScopeFilter(sc)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
                   scopeFilter === sc
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {sc === 'all' ? 'Wszystkie zasięgi' : sc}
@@ -232,16 +228,16 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg">
+          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto">
             {(['all', 'PLN', 'EUR'] as const).map((cur) => (
               <button
                 key={cur}
                 type="button"
                 onClick={() => setCurrencyFilter(cur)}
-                className={`px-2.5 py-1.5 text-xs font-mono font-medium rounded-md ${
+                className={`px-2.5 py-1.5 text-xs font-mono font-medium rounded-full ${
                   currencyFilter === cur
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {cur === 'all' ? 'PLN/EUR' : cur}
@@ -252,12 +248,12 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
       </div>
 
       {/* Grants Catalog Table/List */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="bg-white dark:bg-card rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
         {filteredGrants.map((grant) => (
           <article key={grant.id} className="p-6 space-y-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-300">
                   {grant.scope} · {grant.agency} · {grant.discipline}
                 </p>
                 <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
@@ -268,8 +264,8 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                 <p className="font-mono text-sm font-semibold tabular-nums text-blue-700 dark:text-blue-400">
                   {grant.maxAmount}
                 </p>
-                <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                  Nabór do: {grant.deadline}
+                <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-300">
+                  {isGrantOpen(grant) ? 'Nabór do:' : 'Nabór zakończony:'} {grant.deadline}
                 </p>
               </div>
             </div>
@@ -277,7 +273,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-4xl">
               {grant.summary}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-300">
               Adresaci: {grant.targetAudience} · Kwalifikowalność: {grant.eligibility}
             </p>
 
@@ -285,7 +281,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
               <button
                 type="button"
                 onClick={() => void handleCreateProjectFromGrant(grant)}
-                className="px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 rounded-lg whitespace-nowrap"
+                className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full whitespace-nowrap"
               >
                 Rozpocznij projekt z tego grantu
               </button>

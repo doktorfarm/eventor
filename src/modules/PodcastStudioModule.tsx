@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Download, Headphones, Loader2, Mic, Play, Radio, Volume2 } from 'lucide-react';
+import { daysFromToday } from '../lib/dates';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { PODCAST_CHANNELS } from '../data/academicCatalog';
 import {
@@ -52,7 +54,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
   const [planTitle, setPlanTitle] = useState('');
   const [planGuest, setPlanGuest] = useState('');
   const [planCategory, setPlanCategory] = useState('AI i Robotyka');
-  const [planDate, setPlanDate] = useState('2027-01-12');
+  const [planDate, setPlanDate] = useState(() => daysFromToday(14));
   const [planDuration, setPlanDuration] = useState('25');
 
   useEffect(() => {
@@ -82,19 +84,13 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
     setAudioUrl(null);
     setGeneratingScript(true);
     try {
-      const res = await fetch('/api/ai/podcast-script', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('podcast-script', {
           articleTitle,
           articleContent,
           hostName,
           guestName,
           language,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Nie udało się wygenerować scenariusza.');
+        });
       setGeneratedTitle(data.episodeTitle || articleTitle);
       setGeneratedSummary(data.summary || '');
       setTurns(Array.isArray(data.turns) ? data.turns : []);
@@ -110,13 +106,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
     setError(null);
     setGeneratingAudio(true);
     try {
-      const res = await fetch('/api/ai/podcast-audio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ turns }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Nie udało się zsyntetyzować nagrania audio.');
+      const data = await postAi('podcast-audio', { turns });
       const binary = atob(data.audioBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) {
@@ -144,7 +134,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
         category: 'Podcast z Artykułu AI',
         sourceArticleTitle: articleTitle,
         scriptText,
-        scheduledDate: new Date().toISOString().slice(0, 10),
+        scheduledDate: daysFromToday(0),
         status: audioUrl ? 'published' : 'scripted',
         durationMinutes: Math.max(3, Math.round(turns.length * 1.2)),
       });
@@ -186,7 +176,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
   };
 
   const handleListenEpisode = async (ep: PodcastEpisode) => {
-    await incrementPodcastPlays(ep.id, ep.playsCount);
+    await incrementPodcastPlays(ep.id);
     await loadData();
   };
 
@@ -196,14 +186,14 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
           <div className="space-y-1.5">
-            <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
               Studio Podcastów Naukowych AI
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Automatycznie przekształcaj artykuły i abstrakty badawcze w dwugłosowe nagrania audio WAV, planuj wywiady z zaproszonymi gośćmi oraz zarządzaj subskrypcjami kanałów uczelnianych.
             </p>
           </div>
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg self-start">
+          <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
             {[
               { id: 'generator', label: 'Generator AI z artykułu' },
               { id: 'schedule', label: 'Planowanie z gośćmi' },
@@ -213,10 +203,10 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id as 'generator' | 'schedule' | 'subscriptions')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
                   activeTab === tab.id
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
+                    : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {tab.label}
@@ -240,7 +230,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
             </div>
           )}
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent p-4">
-            <p className="text-xs font-medium text-white">
+            <p className="text-xs font-semibold text-white">
               Synteza dwugłosowa TTS · Planer wywiadów · Kanały RSS
             </p>
           </div>
@@ -255,7 +245,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
 
       {/* TAB 1: AI Podcast Generator from Scientific Article */}
       {activeTab === 'generator' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+        <section className="bg-white dark:bg-card rounded-xl p-6 space-y-6">
           <form onSubmit={handleGenerateScript} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <label className="block space-y-1.5 md:col-span-2">
@@ -319,7 +309,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
               <button
                 type="submit"
                 disabled={generatingScript}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
               >
                 {generatingScript ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
                 {generatingScript ? 'Tworzenie scenariusza...' : '1. Wygeneruj scenariusz dialogu AI'}
@@ -330,7 +320,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                   type="button"
                   onClick={() => void handleGenerateAudio()}
                   disabled={generatingAudio}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-emerald-700 hover:bg-slate-800 rounded-lg disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-emerald-700 hover:bg-slate-800 rounded-full disabled:opacity-60"
                 >
                   {generatingAudio ? <Loader2 className="w-4 h-4 animate-spin" /> : <Volume2 className="w-4 h-4" />}
                   {generatingAudio ? 'Syntetyzowanie nagrania WAV...' : '2. Nagraj dwugłosowe audio AI'}
@@ -342,7 +332,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                   type="button"
                   onClick={() => void handlePublishGeneratedEpisode()}
                   disabled={savingEpisode}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg"
+                  className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
                 >
                   {savingEpisode ? 'Publikowanie...' : '3. Zapisz w katalogu odcinków'}
                 </button>
@@ -379,7 +369,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                   {generatedTitle}
                 </h3>
                 {generatedSummary && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{generatedSummary}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">{generatedSummary}</p>
                 )}
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
@@ -387,7 +377,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                   <div key={i} className="py-3 grid grid-cols-1 sm:grid-cols-12 gap-2">
                     <div className="sm:col-span-3 text-xs font-semibold text-slate-900 dark:text-slate-100">
                       {turn.speaker}
-                      <span className="block font-normal text-slate-500">{turn.role}</span>
+                      <span className="block font-normal text-slate-500 dark:text-slate-300">{turn.role}</span>
                     </div>
                     <p className="sm:col-span-9 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                       {turn.line}
@@ -404,7 +394,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
       {activeTab === 'schedule' && (
         <form
           onSubmit={handleScheduleGuest}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+          className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
           <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
             Zaplanuj nagranie podcastu z zaproszonym gościem
@@ -468,7 +458,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
             <button
               type="submit"
               disabled={savingEpisode}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full"
             >
               <Calendar className="w-4 h-4" />
               Dodaj do harmonogramu nagrań
@@ -479,14 +469,14 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
 
       {/* TAB 3: Podcast Subscriptions Manager */}
       {activeTab === 'subscriptions' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+        <section className="bg-white dark:bg-card rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
           {PODCAST_CHANNELS.map((ch) => {
             const sub = subscriptions.find((s) => s.channelId === ch.id);
             const isSubscribed = Boolean(sub?.active);
             return (
               <div key={ch.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-0.5">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-300">
                     {ch.host} · {ch.frequency}
                   </p>
                   <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
@@ -496,7 +486,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                 <button
                   type="button"
                   onClick={() => void handleToggleChannel(ch.id, ch.name)}
-                  className={`px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-4 py-2 text-xs font-medium rounded-full transition-colors whitespace-nowrap shrink-0 ${
                     isSubscribed
                       ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900'
                       : 'bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800'
@@ -511,14 +501,14 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
       )}
 
       {/* Episodes Catalog */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
             Katalog odcinków i zaplanowanych nagrań ({episodes.length})
           </h2>
         </div>
         {episodes.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-300">
             Brak zapisanych odcinków podcastu. Wygeneruj pierwszy odcinek AI lub zaplanuj wywiad z gościem.
           </div>
         ) : (
@@ -526,11 +516,11 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
             {episodes.map((ep) => (
               <div key={ep.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <p className="text-xs text-slate-500 dark:text-slate-300 font-mono tabular-nums">
                     {ep.category} · {ep.scheduledDate} · {ep.durationMinutes} min · {ep.playsCount} odsłuchań
                   </p>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{ep.title}</h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Prowadzący: {ep.hostName} · Gość: {ep.guestName || 'Solo / AI'}
                   </p>
                 </div>
@@ -553,7 +543,7 @@ export const PodcastStudioModule: React.FC<PodcastStudioModuleProps> = ({ prefil
                   <button
                     type="button"
                     onClick={() => void handleListenEpisode(ep)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
                   >
                     <Play className="w-3.5 h-3.5" />
                     Odtwórz (+1 odsłuchanie)

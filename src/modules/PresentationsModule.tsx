@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Play, Presentation, Square, Timer } from 'lucide-react';
+import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { createPresentation, listPresentations } from '../lib/firestoreService';
 import type { PresentationDeck } from '../types';
@@ -65,13 +66,7 @@ export const PresentationsModule: React.FC = () => {
     setError(null);
     setGeneratingDeck(true);
     try {
-      const res = await fetch('/api/ai/presentation-deck', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, audience, keyFindings }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd generatora slajdów.');
+      const data = await postAi('presentation-deck', { topic, audience, keyFindings });
       setDeckTitle(data.deckTitle || topic);
       setSlides(Array.isArray(data.slides) ? data.slides : []);
       setDefenseQuestions(Array.isArray(data.defenseQuestions) ? data.defenseQuestions : []);
@@ -89,17 +84,11 @@ export const PresentationsModule: React.FC = () => {
     setCoaching(true);
     setIsRehearsing(false);
     try {
-      const res = await fetch('/api/ai/presentation-coach', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const data = await postAi('presentation-coach', {
           speechText,
           durationSeconds: Math.max(15, elapsedSec || 60),
           audience,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Błąd oceny wystąpienia.');
+        });
       setCoachFeedback(data.feedback || '');
       setCoachWpm(data.wpm ?? null);
     } catch (err) {
@@ -138,10 +127,10 @@ export const PresentationsModule: React.FC = () => {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
           Kreator Prezentacji Naukowych i Trener Wystąpień
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Zbuduj strukturę slajdów z notatkami prelegenta, przygotuj się na pytania komisji oraz przećwicz tempo i retorykę swojego wystąpienia z trenerem AI.
         </p>
       </div>
@@ -155,7 +144,7 @@ export const PresentationsModule: React.FC = () => {
       {/* Slide Deck Generator */}
       <form
         onSubmit={handleGenerateDeck}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+        className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
       >
         <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
           01. Generowanie prezentacji badawczej
@@ -198,7 +187,7 @@ export const PresentationsModule: React.FC = () => {
           <button
             type="submit"
             disabled={generatingDeck}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
           >
             {generatingDeck ? <Loader2 className="w-4 h-4 animate-spin" /> : <Presentation className="w-4 h-4" />}
             {generatingDeck ? 'Budowanie 6 slajdów...' : 'Wygeneruj prezentację i notatki'}
@@ -208,7 +197,7 @@ export const PresentationsModule: React.FC = () => {
               type="button"
               disabled={saving}
               onClick={() => void handleSaveDeck()}
-              className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg"
+              className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
             >
               {saving ? 'Zapisywanie...' : 'Zapisz prezentację w bibliotece'}
             </button>
@@ -227,7 +216,7 @@ export const PresentationsModule: React.FC = () => {
               </span>
             </div>
             <div className="space-y-4">
-              <h3 className="font-display text-2xl font-bold text-white leading-tight">
+              <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight">
                 {activeSlide.title}
               </h3>
               <ul className="space-y-2.5 text-sm text-slate-200 list-disc list-inside">
@@ -260,7 +249,7 @@ export const PresentationsModule: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+          <div className="lg:col-span-4 bg-white dark:bg-card rounded-xl p-6 space-y-5">
             <div className="space-y-1.5">
               <h4 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                 Notatki prelegenta (Slajd {currentSlideIdx + 1})
@@ -286,13 +275,13 @@ export const PresentationsModule: React.FC = () => {
       )}
 
       {/* Interactive Rehearsal Coach */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+      <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
               02. Trener Wystąpień i Próba Czasowa
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               Włącz stoper, przećwicz swój wstęp lub podsumowanie i sprawdź tempo mówienia (słów/min) oraz analizę retoryczną AI.
             </p>
           </div>
@@ -304,7 +293,7 @@ export const PresentationsModule: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsRehearsing((r) => !r)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
             >
               {isRehearsing ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               {isRehearsing ? 'Stop' : 'Start próby'}
@@ -315,7 +304,7 @@ export const PresentationsModule: React.FC = () => {
                 setIsRehearsing(false);
                 setElapsedSec(0);
               }}
-              className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
+              className="text-xs text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             >
               Reset
             </button>
@@ -335,7 +324,7 @@ export const PresentationsModule: React.FC = () => {
             type="button"
             disabled={coaching || !speechText.trim()}
             onClick={() => void handleRunCoach()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-50"
           >
             {coaching && <Loader2 className="w-4 h-4 animate-spin" />}
             {coaching ? 'Analiza wystąpienia...' : 'Oceń wystąpienie z Trenerem AI'}
@@ -356,7 +345,7 @@ export const PresentationsModule: React.FC = () => {
 
       {/* Saved Presentations Archive */}
       {savedDecks.length > 0 && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
               Zapisane prezentacje badawcze ({savedDecks.length})
@@ -367,7 +356,7 @@ export const PresentationsModule: React.FC = () => {
               <div key={d.id} className="p-5 flex items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{d.title}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-300">
                     {d.targetAudience} · {d.slidesCount} slajdów · Próba: {d.rehearsalMinutes} min
                   </p>
                 </div>
