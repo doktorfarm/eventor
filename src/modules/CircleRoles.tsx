@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { CIRCLE_ROLES, circleRoleHint, circleRoleLabel, GUMED_CIRCLES } from '../data/registration';
+import { CIRCLE_ROLES, circleRoleHint, circleRoleLabel, GUMED_CIRCLES, invitePath } from '../data/registration';
 import { askForCircleRole, decideCircleRole, getCircleRole, listCircleRoles } from '../lib/firestoreService';
 import { t } from '../lib/i18n';
 import type { CircleRole, CircleRoleRequest, ScientificCircle } from '../types';
@@ -135,7 +135,8 @@ export const MyCircleRole: React.FC<{
 /** What the chair sees: who asks for which role in their circle. */
 export const CircleRoleRequests: React.FC<{ circle: ScientificCircle; onChange: () => Promise<void> }> = ({ circle, onChange }) => {
   const { user } = useAuth();
-  const [requests, setRequests] = useState<CircleRoleRequest[]>([]);
+  const [requests, setRequests] = useState<CircleRoleRequest[] | null>(null);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -159,17 +160,36 @@ export const CircleRoleRequests: React.FC<{ circle: ScientificCircle; onChange: 
     }
   };
 
-  // The list of circles comes first until someone actually asks for a role.
-  if (requests.length === 0) return null;
+  const invite = window.location.origin + '/' + invitePath(circle.name);
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(invite);
+      setCopied(true);
+    } catch {
+      window.prompt(t('Kopiuj link'), invite);
+    }
+  };
+
+  if (!requests) return null;
 
   return (
     <section className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
-      <div className="space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t('Role w kole {0}', circle.name)}</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {t('Rola w zarządzie daje dostęp do konta koła: strony, naboru i zgłoszeń.')}
         </p>
+        </div>
+        <button type="button" onClick={() => void copyInvite()} className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full">
+          <span aria-live="polite">{copied ? t('Skopiowano') : t('Kopiuj link z zaproszeniem')}</span>
+        </button>
       </div>
+      {requests.length === 0 ? (
+        <p className="text-sm text-slate-600 dark:text-slate-300 max-w-[70ch]">
+          {t('Nikt jeszcze nie poprosił o rolę w tym kole. Wyślij członkom link z zaproszeniem: po rejestracji ich prośby pojawią się tutaj z przyciskiem „Przyjmij”. Kto ma już konto, wybiera koło i rolę na tej stronie.')}
+        </p>
+      ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {requests.map((r) => (
             <li key={r.userId} className="py-3 flex flex-wrap items-center justify-between gap-3">
@@ -190,6 +210,7 @@ export const CircleRoleRequests: React.FC<{ circle: ScientificCircle; onChange: 
             </li>
           ))}
         </ul>
+      )}
     </section>
   );
 };

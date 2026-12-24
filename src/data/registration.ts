@@ -48,6 +48,17 @@ export const circleRoleHint = (value: CircleRole): string =>
     ? t('Po rejestracji załóż konto koła. Zatwierdzi je administrator, a potem to Ty akceptujesz role w kole.')
     : t('Rolę zaakceptuje przewodniczący koła.');
 
+/** Sign-up address with the circle filled in, so the request reaches its chair. */
+export const invitePath = (circleName: string) => `#/rejestracja/${encodeURIComponent(circleName)}`;
+
+export const invitedCircle = (hash: string): string => {
+  try {
+    return hash.startsWith('#/rejestracja/') ? decodeURIComponent(hash.slice('#/rejestracja/'.length)).slice(0, 140) : '';
+  } catch {
+    return '';
+  }
+};
+
 /** Suggestions for the circle field, from the STN database (December 2026). Other names are fine too. */
 export const GUMED_CIRCLES = [
   'Alergologia',
