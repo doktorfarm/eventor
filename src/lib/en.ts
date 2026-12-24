@@ -856,7 +856,6 @@ export const en: Record<string, string> = {
   'Załóż konto koła, żeby potwierdzić tę rolę': "Create the circle account to confirm this role",
   'To koło nie ma jeszcze zatwierdzonego konta. Prośba poczeka, aż przewodniczący je założy.': "This circle has no approved account yet. The request waits until the chair creates one.",
   'Role w kole {0}': "Roles in the circle {0}",
-  'Nikt jeszcze nie poprosił o rolę w tym kole.': "Nobody has asked for a role in this circle yet.",
   'Rola w zarządzie daje dostęp do konta koła: strony, naboru i zgłoszeń.': "A board role opens the circle account: its page, recruitment and applications.",
   'Przyjmij': "Accept",
   'Odbierz rolę': "Remove role",
