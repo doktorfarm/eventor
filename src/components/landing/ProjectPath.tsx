@@ -58,6 +58,8 @@ export const ProjectPath: React.FC = () => {
       if (still.matches) return place(1, true);
       const box = list.getBoundingClientRect();
       const view = window.innerHeight;
+      // Not laid out (a hidden frame): the division below would give NaN. Showing the page fires `resize`.
+      if (!view || !box.height) return;
       // Wide: the flight takes the section's trip up the screen. Narrow: the plane keeps to the middle of the screen.
       const progress = wide ? (view * 0.8 - box.top) / (view * 0.6) : (view * 0.55 - box.top) / box.height;
       place(Math.min(1, Math.max(0, progress)), wide);
