@@ -839,6 +839,8 @@ export const en: Record<string, string> = {
   'osób w każdej grupie': 'people in each group',
   'Jedna kropka to {0} os. Test dwustronny, poziom istotności 5%.': 'One dot stands for {0} of them. Two-sided test, 5% significance level.',
   'Przy równych grupach nie ma czego wykrywać. Przesuń jeden z suwaków.': 'With equal groups there is nothing to detect. Move one of the sliders.',
+  'Jest nowa wersja aplikacji.': 'A new version of the app is ready.',
+  'Odśwież stronę': 'Reload the page',
   'Administrator STN': 'STN Administrator',
   'Główny administrator': 'Chief administrator',
   'Role zmienia tylko główny administrator': 'Only a chief administrator changes roles',
