@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
+import { workspaceRouter } from './server/workspace/router.ts';
 import { createTokenVerifier, requireUser } from './serverAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -56,7 +57,10 @@ function handleAiError(res: express.Response, err: unknown, fallbackLabel: strin
 async function createServer() {
   const app = express();
   // Check the login before reading the body, so strangers cannot send big uploads.
-  app.use('/api/ai', requireUser(createTokenVerifier(firebaseConfig.projectId)));
+  const verifyToken = createTokenVerifier(firebaseConfig.projectId);
+  app.use('/api/ai', requireUser(verifyToken));
+  // Publication Workspace has its own limits; one agent run makes many small calls.
+  app.use('/api/workspace', requireUser(verifyToken, 60), workspaceRouter);
   // Room for the 14 MB of base64 audio that the transcription route accepts.
   app.use(express.json({ limit: '15mb' }));
 

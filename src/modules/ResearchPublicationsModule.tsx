@@ -1,30 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Download, Mic, Plus, Upload } from 'lucide-react';
+import { BookOpen, Download, FlaskConical, Mic, Plus, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { createPublication, listPublications } from '../lib/firestoreService';
-import type { ModuleId, Publication } from '../types';
+import type { ModuleId, Publication, PublicationDraft } from '../types';
 import { t } from '../lib/i18n';
 
 interface ResearchPublicationsModuleProps {
   onSendToPodcast: (articleTitle: string, abstractText: string) => void;
   onNavigate: (module: ModuleId) => void;
+  /** Opens the form with these fields, sent from Publication Workspace. */
+  draft?: PublicationDraft;
 }
 
 export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProps> = ({
   onSendToPodcast,
+  onNavigate,
+  draft,
 }) => {
   const { user, profile } = useAuth();
   const [publications, setPublications] = useState<Publication[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(Boolean(draft));
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState('');
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
 
   // Create fields
-  const [title, setTitle] = useState('');
-  const [authors, setAuthors] = useState(profile?.displayName || '');
-  const [journal, setJournal] = useState('');
+  const [title, setTitle] = useState(draft?.title ?? '');
+  const [authors, setAuthors] = useState(draft?.authors || profile?.displayName || '');
+  const [journal, setJournal] = useState(draft?.journal ?? '');
   const [year, setYear] = useState('2026');
   const [doi, setDoi] = useState('');
   const [type, setType] = useState<Publication['type']>('article');
@@ -166,6 +170,14 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('workspace')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-blue-700 dark:text-blue-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full whitespace-nowrap"
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            {t('Zaprojektuj badanie')}
+          </button>
           <button
             type="button"
             onClick={() => setShowImport((v) => !v)}

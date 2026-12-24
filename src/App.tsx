@@ -7,6 +7,7 @@ import {
   Calendar,
   CalendarDays,
   FileText,
+  FlaskConical,
   GraduationCap,
   Languages,
   LayoutDashboard,
@@ -30,7 +31,7 @@ import { LoginView } from './components/LoginView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
-import type { ModuleId } from './types';
+import type { ModuleId, PublicationDraft } from './types';
 import { t, useLang } from './lib/i18n';
 
 // Each module loads when it is first opened.
@@ -48,6 +49,7 @@ const ResearcherDashboard = lazy(() => import('./modules/ResearcherDashboard').t
 const ResearchPublicationsModule = lazy(() => import('./modules/ResearchPublicationsModule').then((m) => ({ default: m.ResearchPublicationsModule })));
 const ReservationsModule = lazy(() => import('./modules/ReservationsModule').then((m) => ({ default: m.ReservationsModule })));
 const RodoCenterModule = lazy(() => import('./modules/RodoCenterModule').then((m) => ({ default: m.RodoCenterModule })));
+const WorkspaceModule = lazy(() => import('./modules/WorkspaceModule').then((m) => ({ default: m.WorkspaceModule })));
 const TranscriptionTranslateModule = lazy(() => import('./modules/TranscriptionTranslateModule').then((m) => ({ default: m.TranscriptionTranslateModule })));
 
 interface NavGroup {
@@ -77,6 +79,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Granty i Nauka',
     items: [
       { id: 'grants', label: 'Wyszukiwarka Grantów', icon: Search },
+      { id: 'workspace', label: 'Publication Workspace', icon: FlaskConical },
       { id: 'research-publications', label: 'Badania i Publikacje', icon: BookOpen },
       { id: 'languages-kb', label: 'Języki i Baza Grantowa', icon: BookMarked },
     ],
@@ -103,12 +106,19 @@ const MODULE_TITLES: Record<ModuleId, string> = {
   'deanery-reports': 'Raporty dla Dziekanatu',
   grants: 'Wyszukiwarka Grantów (PL / UE)',
   'research-publications': 'Badania i Publikacje',
+  workspace: 'Publication Workspace',
   'languages-kb': 'Języki Obce i Baza Grantowa',
   podcasts: 'Studio Podcastów AI',
   presentations: 'Prezentacje i Trener Wystąpień',
   'transcription-translate': 'Transkrypcja i Tłumaczenia',
   'analytics-gamification': 'Analityka i Grywalizacja',
   'rodo-center': 'Centrum RODO i SSO',
+};
+
+/** The open module lives in the address, so Back, refresh and links work. */
+const moduleFromHash = (): ModuleId => {
+  const id = window.location.hash.slice(2);
+  return Object.hasOwn(MODULE_TITLES, id) ? (id as ModuleId) : 'researcher-dashboard';
 };
 
 const WorkspaceShell: React.FC = () => {
@@ -125,7 +135,10 @@ const WorkspaceShell: React.FC = () => {
     markNotificationRead,
   } = useAuth();
 
-  const [activeModule, setActiveModule] = useState<ModuleId>('researcher-dashboard');
+  const [requestedModule, setRequestedModule] = useState<ModuleId>(moduleFromHash);
+  const activeModule = requestedModule === 'admin-dashboard' && !isAdmin ? 'researcher-dashboard' : requestedModule;
+  // Once opened, the workspace stays loaded, so people return to the exact place they left.
+  const [workspaceOpened, setWorkspaceOpened] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
@@ -133,6 +146,7 @@ const WorkspaceShell: React.FC = () => {
     return localStorage.getItem('akademia_theme') === 'dark';
   });
   const [bookingDate, setBookingDate] = useState<string | undefined>();
+  const [publicationPrefill, setPublicationPrefill] = useState<PublicationDraft | undefined>();
   const [podcastPrefill, setPodcastPrefill] = useState<{ title: string; content: string } | null>(null);
 
   useEffect(() => {
@@ -145,6 +159,22 @@ const WorkspaceShell: React.FC = () => {
       localStorage.setItem('akademia_theme', 'light');
     }
   }, [darkMode]);
+
+  useEffect(() => {
+    const follow = () => setRequestedModule(moduleFromHash());
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+
+  useEffect(() => {
+    if (!user) setWorkspaceOpened(false);
+    else if (activeModule === 'workspace') setWorkspaceOpened(true);
+  }, [user, activeModule]);
+
+  const setActiveModule = (module: ModuleId) => {
+    if (moduleFromHash() !== module) window.location.hash = `/${module}`;
+    setRequestedModule(module);
+  };
 
   if (!authReady) {
     return (
@@ -172,12 +202,18 @@ const WorkspaceShell: React.FC = () => {
 
   const openModule = (module: ModuleId) => {
     setBookingDate(undefined);
+    setPublicationPrefill(undefined);
     setActiveModule(module);
   };
 
   const handleBookDay = (date: string) => {
     setBookingDate(date);
     setActiveModule('reservations');
+  };
+
+  const handleAddPublication = (draft: PublicationDraft) => {
+    setPublicationPrefill(draft);
+    setActiveModule('research-publications');
   };
 
   const handleTriggerSmartReminder = async () => {
@@ -212,10 +248,13 @@ const WorkspaceShell: React.FC = () => {
       case 'research-publications':
         return (
           <ResearchPublicationsModule
+            draft={publicationPrefill}
             onSendToPodcast={handleSendToPodcast}
             onNavigate={openModule}
           />
         );
+      case 'workspace':
+        return null; // Rendered next to the other modules, see below.
       case 'languages-kb':
         return <LanguagesAndGrantKBModule />;
       case 'podcasts':
@@ -378,7 +417,17 @@ const WorkspaceShell: React.FC = () => {
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-10">
+        {workspaceOpened && (
+          <Suspense fallback={null}>
+            <WorkspaceModule
+              key={user.uid}
+              active={activeModule === 'workspace'}
+              onNavigate={openModule}
+              onAddPublication={handleAddPublication}
+            />
+          </Suspense>
+        )}
+        <main hidden={activeModule === 'workspace'} className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-10">
           <Suspense fallback={<p className="text-sm text-slate-500 dark:text-slate-300">{t('Wczytywanie modułu...')}</p>}>
             {renderModule()}
           </Suspense>

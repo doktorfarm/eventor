@@ -1,0 +1,45 @@
+/* Wygląd wspólny z Eventorem: płaskie białe karty na bladoniebieskim tle, kobalt dla działań,
+   atrament dla miejsca, w którym jesteś. Wczytywany po app.css. */
+h1 { font-stretch: 125%; letter-spacing: -.03em; font-weight: 800; }
+h2 { font-stretch: 112%; }
+.page-head h1 { font-size: clamp(24px, 3vw, 30px); }
+:focus-visible { outline: 3px solid #7d8fff; outline-offset: 2px; }
+
+.shell { display: block; animation: none; }
+.topbar { height: auto; padding: 4px 24px 10px; gap: 8px; background: color-mix(in srgb, var(--bg) 95%, transparent); backdrop-filter: blur(8px); }
+.nav { flex: 1; min-width: 0; flex-direction: row; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a { flex: none; gap: 8px; padding: 9px 16px; border-radius: 99px; color: var(--muted); font-size: 14px; }
+.nav a svg.i { width: 16px; height: 16px; }
+.nav a:hover { background: var(--primary-100); color: var(--text); transform: none; }
+.nav a.active { background: var(--navy); color: #fff; box-shadow: none; }
+[data-theme="dark"] .nav a.active { background: #e5eaff; color: #0f1a3a; }
+.top-btn { flex: none; background: var(--surface); }
+.crumbs { flex: none; padding: 4px 24px 6px; }
+.crumbs:empty { display: none; }
+.view { padding: 8px 24px 40px; max-width: 1240px; margin: 0 auto; }
+
+.card { border-color: transparent; }
+.btn { border-radius: 99px; }
+.btn-primary, .btn-ai { background: var(--primary-fill); box-shadow: none; }
+.btn-ai:hover { background: #2136bd; }
+.btn-primary::after { display: none; }
+.btn-outline { border-color: var(--border-2); }
+.ds-tabs a.on { box-shadow: none; }
+.g-track i { background: var(--primary-fill); }
+.dash-hero h1 .accent { background: none; color: var(--primary); animation: none; }
+.toast svg.i { color: #7fe0d2; }
+[data-theme="dark"] .toast { background: #28335a; }
+
+.ws-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 22px; margin-bottom: 20px; }
+.ws-links h3 { font-size: 15px; margin-right: auto; }
+.ws-locked { display: grid; place-items: center; min-height: 80vh; padding: 24px; }
+.ws-locked .card { max-width: 480px; padding: 28px; }
+@media (max-width: 700px) {
+  .topbar { padding: 4px 12px 8px; } .crumbs { padding: 4px 16px; } .view { padding: 8px 12px 28px; }
+  .ws-links .btn { width: 100%; } .dash-hero .hero-art { display: none; }
+}
+.steps { max-width: none; }
+:root:not([data-theme="dark"]) .b-blue { background: #dde4ff; }
+.ds-tabs { gap: 0; border: 0; border-radius: 99px; }
+.ds-tabs a { border-radius: 99px; padding: 9px 10px; gap: 5px; font-size: 13px; }

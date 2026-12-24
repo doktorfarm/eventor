@@ -10,6 +10,7 @@ export type ModuleId =
   | 'deanery-reports'
   | 'grants'
   | 'research-publications'
+  | 'workspace'
   | 'languages-kb'
   | 'podcasts'
   | 'presentations'
@@ -124,6 +125,13 @@ export interface ResourceReservation {
   status: 'pending' | 'confirmed' | 'cancelled';
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+/** Fields that Publication Workspace can hand over to the new publication form. */
+export interface PublicationDraft {
+  title: string;
+  authors: string;
+  journal: string;
 }
 
 export interface Publication {
