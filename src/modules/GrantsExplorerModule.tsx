@@ -162,7 +162,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-card"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
           <Segmented
             label={t('Zasięg')}
             value={scopeFilter}

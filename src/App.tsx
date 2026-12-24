@@ -407,9 +407,9 @@ const WorkspaceShell: React.FC = () => {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                  {t('Powiadomienia Push w Czasie Rzeczywistym')}
+                  {t('Powiadomienia')}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-300">{t('Synchronizacja na żywo z Firestore')}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-300">{t('Nowe pojawiają się od razu')}</p>
               </div>
               <button
                 type="button"

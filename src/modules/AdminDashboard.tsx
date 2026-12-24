@@ -120,32 +120,21 @@ export const AdminDashboard: React.FC = () => {
       <PageHeader module="admin-dashboard" />
 
       {/* University KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Zarejestrowane koła / projekty')}</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-            {circles.length} / {projects.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Budżet kół (wydano / limit)')}</p>
-          <p className="font-mono text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-            {totalSpent.toLocaleString(locale())} / {totalAllocated.toLocaleString(locale())} PLN
-          </p>
-        </div>
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Raporty oczekujące na akceptację')}</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-            {pendingReports.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Aktywne rezerwacje / zdarzenia RODO')}</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-            {reservations.length} / {auditLogs.length}
-          </p>
-        </div>
-      </div>
+      <dl className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-x-6 gap-y-5 bg-white dark:bg-card rounded-xl p-5 sm:p-6">
+        {([
+          [t('Koła'), circles.length],
+          [t('Projekty'), projects.length],
+          [t('Raporty do akceptacji'), pendingReports.length],
+          [t('Rezerwacje'), reservations.length],
+          [t('Zdarzenia RODO'), auditLogs.length],
+          [t('Zostało kołom'), `${(totalAllocated - totalSpent).toLocaleString(locale())} PLN`],
+        ] as const).map(([label, value]) => (
+          <div key={label} className="flex flex-col-reverse justify-end">
+            <dt className="text-sm leading-snug text-slate-600 dark:text-slate-300">{label}</dt>
+            <dd className="text-2xl font-bold tabular-nums whitespace-nowrap text-slate-900 dark:text-white">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
       {loading ? (
         <div className="h-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-card animate-pulse" />

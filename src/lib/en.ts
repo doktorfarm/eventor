@@ -9,8 +9,6 @@ export const en: Record<string, string> = {
   'Powiadomienia push': 'Push notifications',
   'Powiadomienia': 'Notifications',
   'Wczytywanie modułu...': 'Loading module...',
-  'Powiadomienia Push w Czasie Rzeczywistym': 'Real-Time Push Notifications',
-  'Synchronizacja na żywo z Firestore': 'Live sync with Firestore',
   'Zamknij panel powiadomień': 'Close notifications panel',
   '+ Wyślij inteligentny alert grantowy': '+ Send a smart grant alert',
   'Ustawienia Push': 'Push settings',
@@ -80,10 +78,6 @@ export const en: Record<string, string> = {
   'Anuluj': 'Cancel',
   'Nadać uprawnienia administratora użytkownikowi {0}? Zobaczy prywatne dane wszystkich osób i będzie zatwierdzać budżety oraz raporty.': "Give administrator rights to {0}? They will see everyone's private data and approve budgets and reports.",
   'Dostęp do zatwierdzania budżetów, zarządzania rolami użytkowników oraz audytu RODO mają wyłącznie zweryfikowani administratorzy dziekanatu.': "Only verified dean's office administrators can approve budgets, manage user roles and review the GDPR log.",
-  'Zarejestrowane koła / projekty': 'Registered circles / projects',
-  'Budżet kół (wydano / limit)': 'Circle budgets (spent / limit)',
-  'Raporty oczekujące na akceptację': 'Reports awaiting approval',
-  'Aktywne rezerwacje / zdarzenia RODO': 'Active bookings / GDPR events',
   'Brak danych budżetowych kół do wykresu.': 'No circle budget data for the chart yet.',
   'Budżet roczny': 'Annual budget',
   'Wszystkie złożone sprawozdania dziekanatowe zostały rozpatrzone.': 'All submitted reports have been reviewed.',
@@ -969,4 +963,12 @@ export const en: Record<string, string> = {
   'Twoje prawa': 'Your rights',
   'Historia operacji (': 'Activity log (',
   'Nowy projekt': 'New project',
+
+  // Shell, page headers, dashboard, projects and grants
+  'Zdarzenia RODO': 'GDPR events',
+  'Zostało kołom': 'Left for circles',
+  'Raporty do akceptacji': 'Reports to approve',
+
+  // Shell, page headers, dashboard, projects and grants
+  'Nowe pojawiają się od razu': 'New ones appear right away',
 };
