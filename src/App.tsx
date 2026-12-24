@@ -135,7 +135,7 @@ const WorkspaceShell: React.FC = () => {
     );
   }
 
-  if (needsRegistration || (!user && page === '#/rejestracja')) {
+  if (needsRegistration || (!user && page.startsWith('#/rejestracja'))) {
     return (
       <>
         <RegistrationView />

@@ -9,6 +9,7 @@ import {
   functionLabel,
   GUMED_CIRCLES,
   GUMED_FACULTIES,
+  invitedCircle,
   needsCircle,
   USER_FUNCTIONS,
 } from '../data/registration';
@@ -24,8 +25,9 @@ export const RegistrationView: React.FC = () => {
   const [displayName, setDisplayName] = useState(registrationDraft?.displayName ?? user?.displayName ?? '');
   const [faculty, setFaculty] = useState(registrationDraft?.faculty ?? '');
   const [department, setDepartment] = useState(registrationDraft?.department ?? '');
-  const [userFunction, setUserFunction] = useState<UserFunction | null>(registrationDraft?.userFunction ?? null);
-  const [circleName, setCircleName] = useState(registrationDraft?.circleName ?? '');
+  const [invited] = useState(() => invitedCircle(window.location.hash));
+  const [userFunction, setUserFunction] = useState<UserFunction | null>(registrationDraft?.userFunction ?? (invited ? 'circle_member' : null));
+  const [circleName, setCircleName] = useState(registrationDraft?.circleName ?? invited);
   const [circleRole, setCircleRole] = useState<CircleRole | ''>(registrationDraft?.circleRole ?? '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
