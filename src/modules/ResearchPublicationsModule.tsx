@@ -157,10 +157,10 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
             Badania i Publikacje Naukowe
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Repozytorium manuskryptów, zbiorów danych i publikacji Open Access z konektorem BibTeX/JSON do podłączenia własnego systemu badawczego.
           </p>
         </div>
@@ -168,7 +168,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
           <button
             type="button"
             onClick={() => setShowImport((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
             Import BibTeX / JSON
@@ -177,7 +177,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
             type="button"
             onClick={exportBibTeX}
             disabled={publications.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full disabled:opacity-50 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             Eksport .bib
@@ -185,7 +185,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Nowa publikacja
@@ -203,13 +203,13 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
       {showImport && (
         <form
           onSubmit={handleExternalImport}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+          className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
               Konektor zewnętrznego systemu badań i publikacji (BibTeX / JSON)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               Wklej wpis BibTeX lub tablicę JSON z Twojego systemu tworzenia badań, aby zsynchronizować dorobek z AkademiaOS, raportami dziekanatu i Studiem Podcastów AI.
             </p>
           </div>
@@ -231,7 +231,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg"
+              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
             >
               Importuj do repozytorium
             </button>
@@ -243,7 +243,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
       {showCreate && (
         <form
           onSubmit={handleCreate}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+          className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
           <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
             Dodaj badanie lub publikację
@@ -358,7 +358,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg"
+              className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
             >
               {submitting ? 'Zapisywanie...' : 'Zapisz publikację'}
             </button>
@@ -368,24 +368,24 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
 
       {/* Publications List */}
       {loading ? (
-        <div className="h-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse" />
+        <div className="h-40 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-card animate-pulse" />
       ) : publications.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
+        <div className="bg-white dark:bg-card rounded-xl p-10 text-center space-y-3">
           <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
             Repozytorium publikacji jest puste
           </h3>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             Dodaj swoją pierwszą publikację lub zaimportuj dorobek z pliku BibTeX / JSON.
           </p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="bg-white dark:bg-card rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
           {publications.map((pub) => (
             <article key={pub.id} className="p-6 space-y-3">
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-xs text-slate-500 dark:text-slate-300 font-mono">
                     {pub.year} · {pub.journal} {pub.doi ? `· DOI: ${pub.doi}` : ''} {pub.openAccess ? '· Open Access' : ''}
                   </p>
                   <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">

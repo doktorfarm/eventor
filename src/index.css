@@ -1,26 +1,143 @@
 @import "tailwindcss";
+@import "@fontsource-variable/mona-sans/wdth.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  :root {
-    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-body: 'Public Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-  }
+/*
+ * Look shared with GUMed Schedule: white cards on a pale blue page, cobalt for
+ * what you can do, ink for where you are, and one colour per room.
+ */
+@theme {
+  --font-sans: "Mona Sans Variable", system-ui, -apple-system, sans-serif;
+  --font-display: "Mona Sans Variable", system-ui, -apple-system, sans-serif;
+  --font-mono: "Mona Sans Variable", system-ui, -apple-system, sans-serif;
 
+  --color-slate-50: #f6f8fd;
+  --color-slate-100: #eff2fb;
+  --color-slate-200: #d9dfee;
+  --color-slate-300: #bfc8e0;
+  --color-slate-400: #8390b3;
+  --color-slate-500: #55607c;
+  --color-slate-600: #48546f;
+  --color-slate-700: #303b60;
+  --color-slate-800: #28335a;
+  --color-slate-900: #0f1a3a;
+  --color-slate-950: #0c1226;
+
+  --color-blue-50: #eef1ff;
+  --color-blue-100: #e5eaff;
+  --color-blue-200: #cdd6ff;
+  --color-blue-300: #b3c0ff;
+  --color-blue-400: #93a3ff;
+  --color-blue-500: #7d8fff;
+  --color-blue-600: #2b45e6;
+  --color-blue-700: #2b45e6;
+  --color-blue-800: #2136bd;
+  --color-blue-900: #28335a;
+  --color-blue-950: #1c2857;
+
+  --color-card: #171f3a;
+
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 26px;
+}
+
+@layer base {
   html {
-    font-family: var(--font-body);
     scroll-behavior: smooth;
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
+  h1, h2, h3, h4 {
     text-wrap: balance;
   }
 
-  .font-mono, .tabular-nums {
-    font-variant-numeric: tabular-nums;
+  h1 {
+    font-stretch: 125%;
+    letter-spacing: -0.03em;
   }
+
+  h2 {
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+  }
+
+  button:not(:disabled), select, summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-blue-500);
+    outline-offset: 2px;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+@layer components {
+  /* Room number, set like the plate on a door. */
+  .plate {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-width: 54px;
+    height: 34px;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: var(--tone);
+    color: #fff;
+    font-size: 19px;
+    font-weight: 750;
+    font-stretch: 75%;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* One colour per room, the way corridor lines mark a wing. */
+  .tone0 { --tone: #2b45e6; }
+  .tone1 { --tone: #8527c9; }
+  .tone2 { --tone: #00786a; }
+  .tone3 { --tone: #c0400a; }
+  .tone4 { --tone: #c21a66; }
+  .tone5 { --tone: #586800; }
+  .toneNone { --tone: #48546f; }
+
+  .slot {
+    background: color-mix(in srgb, var(--tone) 12%, #fff);
+    border-left: 3px solid var(--tone);
+  }
+  .dark .slot {
+    background: color-mix(in srgb, var(--tone) 34%, var(--color-card));
+    border-left-color: color-mix(in srgb, var(--tone), #fff 40%);
+  }
+
+  .hatch {
+    background: repeating-linear-gradient(-45deg, transparent 0 7px, var(--color-slate-200) 7px 8px);
+  }
+  .dark .hatch {
+    background: repeating-linear-gradient(-45deg, transparent 0 7px, var(--color-slate-800) 7px 8px);
+  }
+
+  /* Blue field with small crosses, used behind the sign-in screen. */
+  .intro {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46'%3E%3Cpath d='M23 19v8M19 23h8' stroke='white' stroke-opacity='.22'/%3E%3C/svg%3E"),
+      radial-gradient(70% 60% at 85% 5%, #006aa3 0%, transparent 70%),
+      radial-gradient(60% 70% at 45% 45%, #0d2a9e 0%, transparent 75%),
+      #2b45e6;
+  }
+  .dark .intro {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46'%3E%3Cpath d='M23 19v8M19 23h8' stroke='white' stroke-opacity='.16'/%3E%3C/svg%3E"),
+      radial-gradient(70% 60% at 85% 5%, #00507a 0%, transparent 70%),
+      #2236bd;
+  }
+}
+
+/* Mona Sans draws fixed-width digits like code; its normal ones fit better. */
+.tabular-nums {
+  font-variant-numeric: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {

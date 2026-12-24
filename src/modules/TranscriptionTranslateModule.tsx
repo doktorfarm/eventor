@@ -173,10 +173,10 @@ export const TranscriptionTranslateModule: React.FC = () => {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
           Transkrypcja na Żywo i Automatyczne Tłumaczenia Akademickie
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Dyktuj wykłady, seminaria i wywiady na żywo, transkrybuj pliki audio za pomocą modelu Gemini Transcribe oraz tłumacz terminologię naukową na 6 języków.
         </p>
       </div>
@@ -188,7 +188,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
       )}
 
       {/* Controls Strip */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-card rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={sourceLang}
@@ -204,7 +204,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
           <button
             type="button"
             onClick={toggleLiveSpeech}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-full transition-colors whitespace-nowrap ${
               isListening
                 ? 'bg-red-600 text-white hover:bg-red-700'
                 : 'bg-blue-700 text-white hover:bg-blue-800'
@@ -218,7 +218,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
             type="button"
             onClick={() => void toggleGeminiAudioRecording()}
             disabled={transcribingAudio}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-full border transition-colors whitespace-nowrap ${
               isRecordingFile
                 ? 'bg-amber-600 text-white border-amber-600'
                 : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -263,7 +263,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
             type="button"
             disabled={translating || !transcript.trim()}
             onClick={() => void handleTranslate()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full disabled:opacity-50 whitespace-nowrap"
           >
             {translating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
             Przetłumacz
@@ -273,12 +273,12 @@ export const TranscriptionTranslateModule: React.FC = () => {
 
       {/* Side-by-Side Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
               Tekst źródłowy / Transkrypcja na żywo
             </h2>
-            <span className="text-xs font-mono text-slate-500">
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-300">
               {transcript.split(/\s+/).filter(Boolean).length} słów
             </span>
           </div>
@@ -291,7 +291,7 @@ export const TranscriptionTranslateModule: React.FC = () => {
           />
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
               Automatyczne tłumaczenie ({targetLang})

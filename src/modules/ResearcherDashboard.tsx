@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, Database, Loader2, RefreshCw } from 'lucide-react';
 import { isGrantOpen, sortGrants } from '../lib/dates';
 import { postAi } from '../lib/api';
+import { NextUpHero, RoomPlate, resourceTitle } from '../components/Schedule';
 import { useAuth } from '../context/AuthContext';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import {
@@ -44,7 +45,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
       podcasts: pods.length,
     });
     setProjects(projs.slice(0, 4));
-    setReservations(resList.slice(0, 4));
+    setReservations(resList);
   };
 
   useEffect(() => {
@@ -100,11 +101,11 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
       {/* Greeting & Quick Seed */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+          <p className="text-xs text-slate-500 dark:text-slate-300 font-mono">
             {profile?.faculty || 'Uczelnia Wyższa'} · Indeks: {privatePii?.studentIndexNumber || 'nie podano'} · Poziom {profile?.level || 1} ({profile?.xp || 0} XP)
           </p>
-          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-            Pulpit Naukowca — {profile?.academicTitle ? `${profile.academicTitle} ` : ''}{profile?.displayName}
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            Witaj, {(profile?.displayName || 'Badacz').split(' ')[0]}
           </h1>
         </div>
 
@@ -113,7 +114,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
             type="button"
             disabled={seeding}
             onClick={() => void handleSeedStarterData()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
             {seeding ? 'Inicjalizowanie danych uczelni...' : 'Załaduj pakiet startowy danych uczelni'}
@@ -121,14 +122,16 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
         )}
       </div>
 
+      <NextUpHero reservations={reservations.filter((r) => r.ownerId === user?.uid)} onOpen={() => onNavigate('reservations')} />
+
       {/* 4-Column KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <button
           type="button"
           onClick={() => onNavigate('circles')}
-          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+          className="text-left bg-white dark:bg-card border-2 border-transparent hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
         >
-          <p className="text-xs text-slate-500">Aktywne koła naukowe</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">Aktywne koła naukowe</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {counts.circles}
           </p>
@@ -136,9 +139,9 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
         <button
           type="button"
           onClick={() => onNavigate('projects-budgets')}
-          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+          className="text-left bg-white dark:bg-card border-2 border-transparent hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
         >
-          <p className="text-xs text-slate-500">Projekty i portfel grantowy</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">Projekty i portfel grantowy</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {counts.projects} · {totalBudget.toLocaleString('pl-PL')}
           </p>
@@ -146,9 +149,9 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
         <button
           type="button"
           onClick={() => onNavigate('research-publications')}
-          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+          className="text-left bg-white dark:bg-card border-2 border-transparent hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
         >
-          <p className="text-xs text-slate-500">Publikacje i manuskrypty</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">Publikacje i manuskrypty</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {counts.publications}
           </p>
@@ -156,9 +159,9 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
         <button
           type="button"
           onClick={() => onNavigate('podcasts')}
-          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+          className="text-left bg-white dark:bg-card border-2 border-transparent hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
         >
-          <p className="text-xs text-slate-500">Odcinki podcastów AI</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">Odcinki podcastów AI</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
             {counts.podcasts}
           </p>
@@ -166,13 +169,13 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
       </div>
 
       {/* AI Content Recommendations Engine */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+      <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
               System Rekomendacji Treści Oparty na Sztucznej Inteligencji
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               Spersonalizowane sugestie grantów, szkoleń, publikacji i tematów podcastów dopasowane do Twojego wydziału i aktualnych projektów.
             </p>
           </div>
@@ -180,7 +183,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
             type="button"
             disabled={loadingRecs}
             onClick={() => void fetchAIRecommendations()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             {loadingRecs ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {loadingRecs ? 'Dopasowywanie...' : 'Wygeneruj rekomendacje AI'}
@@ -194,7 +197,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
         )}
 
         {recommendations.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-300">
             Kliknij „Wygeneruj rekomendacje AI”, aby otrzymać indywidualną listę 4 priorytetowych działań naukowych i grantowych.
           </p>
         ) : (
@@ -229,7 +232,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
 
       {/* Bottom 2-Column Split: Upcoming Grants & Reservations */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
               Najbliższe nabory grantowe (Polska i UE)
@@ -247,20 +250,20 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
               <div key={g.id} className="px-6 py-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{g.title}</p>
-                  <p className="text-xs text-slate-500 truncate">
+                  <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
                     {g.agency} · {g.scope}
                   </p>
                 </div>
                 <div className="text-right font-mono tabular-nums shrink-0">
                   <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">{g.maxAmount}</p>
-                  <p className="text-xs text-slate-500">{isGrantOpen(g) ? g.deadline : `zakończony ${g.deadline}`}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-300">{isGrantOpen(g) ? g.deadline : `zakończony ${g.deadline}`}</p>
                 </div>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
               Nadchodzące rezerwacje laboratoriów i sal
@@ -274,16 +277,17 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
             </button>
           </div>
           {reservations.length === 0 ? (
-            <div className="p-6 text-sm text-slate-500">
+            <div className="p-6 text-sm text-slate-500 dark:text-slate-300">
               Brak nadchodzących rezerwacji. Zarezerwuj salę, studio podcastowe lub aparaturę.
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {reservations.map((r) => (
+              {reservations.slice(0, 4).map((r) => (
                 <div key={r.id} className="px-6 py-4 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{r.resourceName}</p>
-                    <p className="text-xs text-slate-500 truncate">
+                  <RoomPlate name={r.resourceName} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{resourceTitle(r.resourceName)}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
                       {r.circleName} · {r.purpose}
                     </p>
                   </div>

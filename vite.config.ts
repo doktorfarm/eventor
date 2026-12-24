@@ -18,8 +18,8 @@ export default defineConfig(() => {
           name: 'AkademiaOS — Platforma Kół Naukowych',
           short_name: 'AkademiaOS',
           description: 'System zarządzania kołami naukowymi, grantami, publikacjami i podcastami AI.',
-          theme_color: '#0F172A',
-          background_color: '#FAFAFA',
+          theme_color: '#2b45e6',
+          background_color: '#eff2fb',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -47,36 +47,6 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,

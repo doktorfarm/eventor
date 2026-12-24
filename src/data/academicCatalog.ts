@@ -200,14 +200,14 @@ export const POLISH_AND_EU_GRANTS: GrantOpportunity[] = [
 ];
 
 export const UNIVERSITY_RESOURCES = [
-  { name: 'Aula Główna im. M. Kopernika (A-101)', type: 'room' as const, location: 'Budynek Główny, parter · 180 miejsc', specs: 'Projektor 4K, system nagłośnienia, streaming' },
-  { name: 'Sala Seminaryjna Koła Naukowego (B-204)', type: 'room' as const, location: 'Wydział Techniczny, II p. · 32 miejsca', specs: 'Tablica interaktywna, łącze 10 Gbps' },
-  { name: 'Studio Podcastowe i Nagrań (C-012)', type: 'room' as const, location: 'Centrum Innowacji, poziom 0 · 6 miejsc', specs: '4x Shure SM7B, mikser RODECaster Pro II, kabina akustyczna' },
-  { name: 'Laboratorium Robotyki i Fotoniki (L-108)', type: 'room' as const, location: 'Pawilon Laboratoryjny, I p. · 16 stanowisk', specs: 'Stół optyczny, stacje lutownicze ESD, zasilacze laboratoryjne' },
-  { name: 'Oscyloskop Cyfrowy Keysight 4 GHz', type: 'equipment' as const, location: 'Magazyn Aparatury Wydziałowej', specs: '4 kanały, sondy aktywne, kalibracja 2026' },
-  { name: 'Drukarka 3D Prusa XL 5-Toolhead + Skaner 3D', type: 'equipment' as const, location: 'Pracownia Prototypowania (FabLab)', specs: 'Materiały PLA/PETG/CF-Nylon, pole 360x360x360 mm' },
-  { name: 'Zestaw Mobilny do Nagrań Konferencyjnych', type: 'equipment' as const, location: 'Centrum Mediów Akademickich', specs: '2x kamera Sony FX30, mikroporty bezprzewodowe, statywy' },
-  { name: 'Stacja Obliczeniowa GPU (2x RTX 5090 / 192 GB RAM)', type: 'equipment' as const, location: 'Klaster Obliczeniowy Katedry AI', specs: 'Dostęp lokalny i zdalny SSH na czas treningu modeli' },
+  { name: 'Aula Główna im. M. Kopernika (A-101)', code: 'A-101', type: 'room' as const, location: 'Budynek Główny, parter · 180 miejsc', specs: 'Projektor 4K, system nagłośnienia, streaming' },
+  { name: 'Sala Seminaryjna Koła Naukowego (B-204)', code: 'B-204', type: 'room' as const, location: 'Wydział Techniczny, II p. · 32 miejsca', specs: 'Tablica interaktywna, łącze 10 Gbps' },
+  { name: 'Studio Podcastowe i Nagrań (C-012)', code: 'C-012', type: 'room' as const, location: 'Centrum Innowacji, poziom 0 · 6 miejsc', specs: '4x Shure SM7B, mikser RODECaster Pro II, kabina akustyczna' },
+  { name: 'Laboratorium Robotyki i Fotoniki (L-108)', code: 'L-108', type: 'room' as const, location: 'Pawilon Laboratoryjny, I p. · 16 stanowisk', specs: 'Stół optyczny, stacje lutownicze ESD, zasilacze laboratoryjne' },
+  { name: 'Oscyloskop Cyfrowy Keysight 4 GHz', code: 'OSC', type: 'equipment' as const, location: 'Magazyn Aparatury Wydziałowej', specs: '4 kanały, sondy aktywne, kalibracja 2026' },
+  { name: 'Drukarka 3D Prusa XL 5-Toolhead + Skaner 3D', code: '3D', type: 'equipment' as const, location: 'Pracownia Prototypowania (FabLab)', specs: 'Materiały PLA/PETG/CF-Nylon, pole 360x360x360 mm' },
+  { name: 'Zestaw Mobilny do Nagrań Konferencyjnych', code: 'AV', type: 'equipment' as const, location: 'Centrum Mediów Akademickich', specs: '2x kamera Sony FX30, mikroporty bezprzewodowe, statywy' },
+  { name: 'Stacja Obliczeniowa GPU (2x RTX 5090 / 192 GB RAM)', code: 'GPU', type: 'equipment' as const, location: 'Klaster Obliczeniowy Katedry AI', specs: 'Dostęp lokalny i zdalny SSH na czas treningu modeli' },
 ];
 
 export const GRANT_KNOWLEDGE_BASE = [

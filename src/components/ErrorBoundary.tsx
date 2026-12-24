@@ -38,8 +38,8 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] dark:bg-slate-950 p-6">
-          <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+        <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-950 p-6">
+          <div className="max-w-lg w-full bg-white dark:bg-card rounded-xl p-6 space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
               Wykryto problem z dostępem lub renderowaniem
             </h2>
@@ -52,7 +52,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '' });
                 window.location.reload();
               }}
-              className="px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 rounded-lg hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors"
+              className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors"
             >
               Odśwież aplikację
             </button>

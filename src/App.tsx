@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Award,
   Bell,
@@ -23,25 +23,28 @@ import {
   X,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ErrorToast } from './components/ErrorToast';
 import { LoginView } from './components/LoginView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
-import { AdminDashboard } from './modules/AdminDashboard';
-import { AnalyticsGamificationModule } from './modules/AnalyticsGamificationModule';
-import { CirclesModule } from './modules/CirclesModule';
-import { DeaneryReportsModule } from './modules/DeaneryReportsModule';
-import { GrantsExplorerModule } from './modules/GrantsExplorerModule';
-import { LanguagesAndGrantKBModule } from './modules/LanguagesAndGrantKBModule';
-import { PodcastStudioModule } from './modules/PodcastStudioModule';
-import { PresentationsModule } from './modules/PresentationsModule';
-import { ProjectsBudgetsModule } from './modules/ProjectsBudgetsModule';
-import { ResearcherDashboard } from './modules/ResearcherDashboard';
-import { ResearchPublicationsModule } from './modules/ResearchPublicationsModule';
-import { ReservationsModule } from './modules/ReservationsModule';
-import { RodoCenterModule } from './modules/RodoCenterModule';
-import { TranscriptionTranslateModule } from './modules/TranscriptionTranslateModule';
 import type { ModuleId } from './types';
+
+// Each module loads when it is first opened.
+const AdminDashboard = lazy(() => import('./modules/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const AnalyticsGamificationModule = lazy(() => import('./modules/AnalyticsGamificationModule').then((m) => ({ default: m.AnalyticsGamificationModule })));
+const CirclesModule = lazy(() => import('./modules/CirclesModule').then((m) => ({ default: m.CirclesModule })));
+const DeaneryReportsModule = lazy(() => import('./modules/DeaneryReportsModule').then((m) => ({ default: m.DeaneryReportsModule })));
+const GrantsExplorerModule = lazy(() => import('./modules/GrantsExplorerModule').then((m) => ({ default: m.GrantsExplorerModule })));
+const LanguagesAndGrantKBModule = lazy(() => import('./modules/LanguagesAndGrantKBModule').then((m) => ({ default: m.LanguagesAndGrantKBModule })));
+const PodcastStudioModule = lazy(() => import('./modules/PodcastStudioModule').then((m) => ({ default: m.PodcastStudioModule })));
+const PresentationsModule = lazy(() => import('./modules/PresentationsModule').then((m) => ({ default: m.PresentationsModule })));
+const ProjectsBudgetsModule = lazy(() => import('./modules/ProjectsBudgetsModule').then((m) => ({ default: m.ProjectsBudgetsModule })));
+const ResearcherDashboard = lazy(() => import('./modules/ResearcherDashboard').then((m) => ({ default: m.ResearcherDashboard })));
+const ResearchPublicationsModule = lazy(() => import('./modules/ResearchPublicationsModule').then((m) => ({ default: m.ResearchPublicationsModule })));
+const ReservationsModule = lazy(() => import('./modules/ReservationsModule').then((m) => ({ default: m.ReservationsModule })));
+const RodoCenterModule = lazy(() => import('./modules/RodoCenterModule').then((m) => ({ default: m.RodoCenterModule })));
+const TranscriptionTranslateModule = lazy(() => import('./modules/TranscriptionTranslateModule').then((m) => ({ default: m.TranscriptionTranslateModule })));
 
 interface NavGroup {
   label: string;
@@ -137,8 +140,8 @@ const WorkspaceShell: React.FC = () => {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] dark:bg-slate-950">
-        <div className="text-sm text-slate-600 dark:text-slate-400">
+      <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-950">
+        <div className="text-sm text-slate-600 dark:text-slate-300">
           Inicjalizacja sesji uczelnianej AkademiaOS...
         </div>
       </div>
@@ -211,7 +214,7 @@ const WorkspaceShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -222,13 +225,15 @@ const WorkspaceShell: React.FC = () => {
 
       {/* Sidebar Navigation (260px desktop) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-slate-100 dark:bg-slate-950 flex flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div className="h-20 px-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <GraduationCap className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0" />
+            <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0">
+              <GraduationCap className="w-5 h-5" />
+            </span>
             <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               AkademiaOS
             </span>
@@ -237,7 +242,7 @@ const WorkspaceShell: React.FC = () => {
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Zamknij menu"
-            className="p-1.5 text-slate-500 lg:hidden"
+            className="p-1.5 text-slate-500 dark:text-slate-300 lg:hidden"
           >
             <X className="w-4 h-4" />
           </button>
@@ -249,7 +254,7 @@ const WorkspaceShell: React.FC = () => {
             if (visibleItems.length === 0) return null;
             return (
               <div key={group.label} className="space-y-1">
-                <p className="px-3 text-xs font-medium text-slate-400 dark:text-slate-500 mb-1.5">
+                <p className="px-4 text-xs font-medium text-slate-500 dark:text-slate-300 mb-1.5">
                   {group.label}
                 </p>
                 {visibleItems.map((item) => {
@@ -263,10 +268,10 @@ const WorkspaceShell: React.FC = () => {
                         setActiveModule(item.id);
                         setSidebarOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg transition-colors whitespace-nowrap ${
+                      className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm rounded-full transition-colors whitespace-nowrap ${
                         active
-                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 font-semibold'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white font-medium'
+                          ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900 font-semibold'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-blue-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white font-medium'
                       }`}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
@@ -280,12 +285,12 @@ const WorkspaceShell: React.FC = () => {
         </nav>
 
         {/* Sidebar Account Footer */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3 shrink-0">
+        <div className="p-4 space-y-3 shrink-0">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
               {profile?.displayName || user.displayName}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-slate-500 dark:text-slate-300 truncate">
               {isAdmin ? 'Administrator Dziekanatu' : profile?.role === 'student' ? 'Student' : 'Naukowiec'} · {profile?.xp || 0} XP
             </p>
           </div>
@@ -293,7 +298,7 @@ const WorkspaceShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full"
             >
               {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
               {darkMode ? 'Jasny' : 'Ciemny'}
@@ -301,7 +306,7 @@ const WorkspaceShell: React.FC = () => {
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 rounded-md"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 rounded-full"
             >
               <LogOut className="w-3.5 h-3.5" />
               Wyloguj
@@ -313,7 +318,7 @@ const WorkspaceShell: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Contextual Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between gap-6">
+        <header className="sticky top-0 z-30 h-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur px-4 sm:px-6 flex items-center justify-between gap-6">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -338,7 +343,7 @@ const WorkspaceShell: React.FC = () => {
               type="button"
               onClick={() => setNotifOpen((o) => !o)}
               aria-label="Powiadomienia push"
-              className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap shrink-0"
+              className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-card hover:bg-blue-100 dark:hover:bg-slate-800 rounded-full whitespace-nowrap shrink-0"
             >
               <Bell className="w-4 h-4" />
               <span className="hidden sm:inline">Powiadomienia</span>
@@ -352,27 +357,29 @@ const WorkspaceShell: React.FC = () => {
         </header>
 
         {/* Main Viewport */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8">
-          {renderModule()}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-2 pb-10">
+          <Suspense fallback={<p className="text-sm text-slate-500 dark:text-slate-300">Wczytywanie modułu...</p>}>
+            {renderModule()}
+          </Suspense>
         </main>
       </div>
 
       {/* Real-Time Push Notifications Drawer */}
       {notifOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 h-full border-l border-slate-200 dark:border-slate-800 flex flex-col">
+          <div className="w-full max-w-md bg-white dark:bg-card h-full border-l border-slate-200 dark:border-slate-800 flex flex-col">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
                   Powiadomienia Push w Czasie Rzeczywistym
                 </h2>
-                <p className="text-xs text-slate-500">Synchronizacja na żywo z Firestore</p>
+                <p className="text-xs text-slate-500 dark:text-slate-300">Synchronizacja na żywo z Firestore</p>
               </div>
               <button
                 type="button"
                 onClick={() => setNotifOpen(false)}
                 aria-label="Zamknij panel powiadomień"
-                className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                className="p-1.5 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -392,7 +399,7 @@ const WorkspaceShell: React.FC = () => {
                   setNotifOpen(false);
                   setActiveModule('rodo-center');
                 }}
-                className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                className="text-xs text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               >
                 Ustawienia Push
               </button>
@@ -400,7 +407,7 @@ const WorkspaceShell: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
               {notifications.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-300">
                   Brak nowych powiadomień. Aktywności w kołach, grantach i rezerwacjach pojawią się tutaj automatycznie.
                 </div>
               ) : (
@@ -445,6 +452,7 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <WorkspaceShell />
+        <ErrorToast />
       </AuthProvider>
     </ErrorBoundary>
   );

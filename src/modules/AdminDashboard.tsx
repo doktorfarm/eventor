@@ -61,12 +61,12 @@ export const AdminDashboard: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
+      <div className="bg-white dark:bg-card rounded-xl p-10 text-center space-y-3">
         <ShieldAlert className="w-8 h-8 text-amber-600 mx-auto" />
         <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
           Panel Administratora Dziekanatu wymaga uprawnień RBAC
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+        <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
           Dostęp do zatwierdzania budżetów, zarządzania rolami użytkowników oraz audytu RODO mają wyłącznie zweryfikowani administratorzy dziekanatu.
         </p>
       </div>
@@ -86,36 +86,36 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
           Interaktywny Pulpit Administratora i Dziekanatu
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
           Centralny nadzór nad kołami naukowymi, realizacją budżetów, zatwierdzaniem sprawozdań, rolami RBAC oraz rejestrem zgodności RODO.
         </p>
       </div>
 
       {/* University KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500">Zarejestrowane koła / projekty</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Zarejestrowane koła / projekty</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {circles.length} / {projects.length}
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500">Budżet kół (wydano / limit)</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Budżet kół (wydano / limit)</p>
           <p className="font-mono text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
             {totalSpent.toLocaleString('pl-PL')} / {totalAllocated.toLocaleString('pl-PL')} PLN
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500">Raporty oczekujące na akceptację</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Raporty oczekujące na akceptację</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
             {pendingReports.length}
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500">Aktywne rezerwacje / zdarzenia RODO</p>
+        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-300">Aktywne rezerwacje / zdarzenia RODO</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {reservations.length} / {auditLogs.length}
           </p>
@@ -123,40 +123,40 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="h-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse" />
+        <div className="h-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-card animate-pulse" />
       ) : (
         <>
           {/* Budget Chart + Pending Deanery Approvals */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+            <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl p-6 space-y-4">
               <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
                 Wykonanie budżetów kół naukowych (PLN)
               </h2>
               {circleBudgetChart.length === 0 ? (
-                <p className="text-sm text-slate-500">Brak danych budżetowych kół do wykresu.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-300">Brak danych budżetowych kół do wykresu.</p>
               ) : (
                 <div className="h-56 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={circleBudgetChart}>
-                      <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#64748B" />
-                      <YAxis tick={{ fontSize: 12 }} stroke="#64748B" />
+                      <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#8390b3" />
+                      <YAxis tick={{ fontSize: 12 }} stroke="#8390b3" />
                       <Tooltip />
-                      <Bar dataKey="przyznany" name="Budżet roczny" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="wydany" name="Wydatkowano" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="przyznany" name="Budżet roczny" fill="#b3c0ff" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="wydany" name="Wydatkowano" fill="#2b45e6" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </section>
 
-            <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                 <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                   Kolejka akceptacji raportów dziekanatu ({pendingReports.length})
                 </h2>
               </div>
               {pendingReports.length === 0 ? (
-                <div className="p-6 text-sm text-slate-500">
+                <div className="p-6 text-sm text-slate-500 dark:text-slate-300">
                   Wszystkie złożone sprawozdania dziekanatowe zostały rozpatrzone.
                 </div>
               ) : (
@@ -165,12 +165,12 @@ export const AdminDashboard: React.FC = () => {
                     <div key={rep.id} className="p-4 flex items-center justify-between gap-4">
                       <div>
                         <p className="text-sm font-medium text-slate-900 dark:text-white">{rep.title}</p>
-                        <p className="text-xs text-slate-500">{rep.circleName} · {rep.academicYear}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-300">{rep.circleName} · {rep.academicYear}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void approveDeaneryReport(rep.id).then(loadAll)}
-                        className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shrink-0"
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full shrink-0"
                       >
                         Zatwierdź raport
                       </button>
@@ -183,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
 
           {/* Circles Governance & RBAC Users */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
                 <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                   Statusy kół naukowych uczelni ({circles.length})
@@ -194,7 +194,7 @@ export const AdminDashboard: React.FC = () => {
                   <div key={c.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{c.name}</p>
-                      <p className="text-xs text-slate-500">{c.acronym} · {c.membersCount} członków</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-300">{c.acronym} · {c.membersCount} członków</p>
                     </div>
                     <select
                       value={c.status}
@@ -215,7 +215,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </section>
 
-            <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-700 dark:text-blue-400" />
                 <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
@@ -227,7 +227,7 @@ export const AdminDashboard: React.FC = () => {
                   <div key={u.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{u.displayName}</p>
-                      <p className="text-xs text-slate-500 truncate">{u.faculty}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-300 truncate">{u.faculty}</p>
                     </div>
                     <select
                       value={u.role}
