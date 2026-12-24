@@ -12,6 +12,19 @@ export function daysFromToday(days: number): string {
   return isoDate(d);
 }
 
+/** Days shown for a month (YYYY-MM): whole weeks, from Monday to Sunday. */
+export function monthGrid(month: string): string[] {
+  // Midday, so that a change to summer time never moves the date.
+  const day = new Date(`${month}-01T12:00:00`);
+  day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  const days: string[] = [];
+  while (days.length === 0 || days.length % 7 !== 0 || isoDate(day).slice(0, 7) === month) {
+    days.push(isoDate(day));
+    day.setDate(day.getDate() + 1);
+  }
+  return days;
+}
+
 /** Polish academic years start in October. */
 export function currentAcademicYear(now = new Date()): string {
   const start = now.getMonth() >= 9 ? now.getFullYear() : now.getFullYear() - 1;

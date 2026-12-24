@@ -1,4 +1,5 @@
 import React from 'react';
+import { t } from '../lib/i18n';
 
 interface State {
   hasError: boolean;
@@ -17,7 +18,7 @@ export class ErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
-      message: error?.message || 'Wystąpił nieoczekiwany błąd aplikacji.',
+      message: error?.message || t('Wystąpił nieoczekiwany błąd aplikacji.'),
     };
   }
 
@@ -31,7 +32,7 @@ export class ErrorBoundary extends React.Component<
       try {
         const parsed = JSON.parse(this.state.message) as { error?: string; path?: string };
         if (parsed.error) {
-          displayMsg = `Operacja na danych (${parsed.path || 'Firestore'}) nie powiodła się: ${parsed.error}`;
+          displayMsg = t('Operacja na danych ({0}) nie powiodła się: {1}', parsed.path || 'Firestore', parsed.error);
         }
       } catch {
         // standard message
@@ -41,7 +42,7 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen flex items-center justify-center bg-slate-100 dark:bg-slate-950 p-6">
           <div className="max-w-lg w-full bg-white dark:bg-card rounded-xl p-6 space-y-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              Wykryto problem z dostępem lub renderowaniem
+              {t('Wykryto problem z dostępem lub renderowaniem')}
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words">
               {displayMsg}
@@ -54,7 +55,7 @@ export class ErrorBoundary extends React.Component<
               }}
               className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full hover:bg-slate-800 dark:hover:bg-blue-500 transition-colors"
             >
-              Odśwież aplikację
+              {t('Odśwież aplikację')}
             </button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { postAi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { createPresentation, listPresentations } from '../lib/firestoreService';
 import type { PresentationDeck } from '../types';
+import { t } from '../lib/i18n';
 
 interface SlideItem {
   slideNumber: number;
@@ -17,7 +18,7 @@ export const PresentationsModule: React.FC = () => {
   const { user, isAdmin } = useAuth();
   const [savedDecks, setSavedDecks] = useState<PresentationDeck[]>([]);
   const [topic, setTopic] = useState('');
-  const [audience, setAudience] = useState('Międzynarodowa konferencja naukowa / komisja grantowa');
+  const [audience, setAudience] = useState(t('Międzynarodowa konferencja naukowa / komisja grantowa'));
   const [keyFindings, setKeyFindings] = useState('');
   const [deckTitle, setDeckTitle] = useState('');
   const [slides, setSlides] = useState<SlideItem[]>([]);
@@ -72,7 +73,7 @@ export const PresentationsModule: React.FC = () => {
       setDefenseQuestions(Array.isArray(data.defenseQuestions) ? data.defenseQuestions : []);
       setCurrentSlideIdx(0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wygenerować prezentacji.');
+      setError(err instanceof Error ? err.message : t('Nie udało się wygenerować prezentacji.'));
     } finally {
       setGeneratingDeck(false);
     }
@@ -92,7 +93,7 @@ export const PresentationsModule: React.FC = () => {
       setCoachFeedback(data.feedback || '');
       setCoachWpm(data.wpm ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się ocenić wystąpienia.');
+      setError(err instanceof Error ? err.message : t('Nie udało się ocenić wystąpienia.'));
     } finally {
       setCoaching(false);
     }
@@ -103,7 +104,7 @@ export const PresentationsModule: React.FC = () => {
     setSaving(true);
     try {
       const serializedSlides = slides
-        .map((s) => `Slajd ${s.slideNumber}: ${s.title}\n- ${s.bullets.join('\n- ')}`)
+        .map((s) => t('Slajd {0}: {1}\n- {2}', s.slideNumber, s.title, s.bullets.join('\n- ')))
         .join('\n\n');
       await createPresentation(user.uid, {
         title: deckTitle || topic,
@@ -128,10 +129,10 @@ export const PresentationsModule: React.FC = () => {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          Kreator Prezentacji Naukowych i Trener Wystąpień
+          {t('Kreator Prezentacji Naukowych i Trener Wystąpień')}
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Zbuduj strukturę slajdów z notatkami prelegenta, przygotuj się na pytania komisji oraz przećwicz tempo i retorykę swojego wystąpienia z trenerem AI.
+          {t('Zbuduj strukturę slajdów z notatkami prelegenta, przygotuj się na pytania komisji oraz przećwicz tempo i retorykę swojego wystąpienia z trenerem AI.')}
         </p>
       </div>
 
@@ -147,22 +148,22 @@ export const PresentationsModule: React.FC = () => {
         className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
       >
         <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-          01. Generowanie prezentacji badawczej
+          {t('01. Generowanie prezentacji badawczej')}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Temat badań / wystąpienia</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Temat badań / wystąpienia')}</span>
             <input
               type="text"
               required
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="np. Nowa metoda odsalania wody z użyciem membran grafenowych"
+              placeholder={t('np. Nowa metoda odsalania wody z użyciem membran grafenowych')}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Grupa docelowa</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Grupa docelowa')}</span>
             <input
               type="text"
               value={audience}
@@ -173,13 +174,13 @@ export const PresentationsModule: React.FC = () => {
         </div>
         <label className="block space-y-1.5">
           <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            Kluczowe wyniki, metodologia i wnioski
+            {t('Kluczowe wyniki, metodologia i wnioski')}
           </span>
           <textarea
             rows={3}
             value={keyFindings}
             onChange={(e) => setKeyFindings(e.target.value)}
-            placeholder="Wpisz główne rezultaty eksperymentów, hipotezy oraz wnioski do umieszczenia na slajdach..."
+            placeholder={t('Wpisz główne rezultaty eksperymentów, hipotezy oraz wnioski do umieszczenia na slajdach...')}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
           />
         </label>
@@ -190,7 +191,7 @@ export const PresentationsModule: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
           >
             {generatingDeck ? <Loader2 className="w-4 h-4 animate-spin" /> : <Presentation className="w-4 h-4" />}
-            {generatingDeck ? 'Budowanie 6 slajdów...' : 'Wygeneruj prezentację i notatki'}
+            {generatingDeck ? t('Budowanie 6 slajdów...') : t('Wygeneruj prezentację i notatki')}
           </button>
           {slides.length > 0 && (
             <button
@@ -199,7 +200,7 @@ export const PresentationsModule: React.FC = () => {
               onClick={() => void handleSaveDeck()}
               className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
             >
-              {saving ? 'Zapisywanie...' : 'Zapisz prezentację w bibliotece'}
+              {saving ? t('Zapisywanie...') : t('Zapisz prezentację w bibliotece')}
             </button>
           )}
         </div>
@@ -212,7 +213,7 @@ export const PresentationsModule: React.FC = () => {
             <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
               <span>{deckTitle}</span>
               <span>
-                Slajd {currentSlideIdx + 1} / {slides.length} · ~{activeSlide.estimatedSeconds}s
+                {t('Slajd')}{' '}{currentSlideIdx + 1} / {slides.length} · ~{activeSlide.estimatedSeconds}s
               </span>
             </div>
             <div className="space-y-4">
@@ -235,7 +236,7 @@ export const PresentationsModule: React.FC = () => {
                 className="inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-white disabled:opacity-40"
               >
                 <ChevronLeft className="w-4 h-4" />
-                Poprzedni
+                {t('Poprzedni')}
               </button>
               <button
                 type="button"
@@ -243,7 +244,7 @@ export const PresentationsModule: React.FC = () => {
                 onClick={() => setCurrentSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
                 className="inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-white disabled:opacity-40"
               >
-                Następny
+                {t('Następny')}
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -252,7 +253,7 @@ export const PresentationsModule: React.FC = () => {
           <div className="lg:col-span-4 bg-white dark:bg-card rounded-xl p-6 space-y-5">
             <div className="space-y-1.5">
               <h4 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                Notatki prelegenta (Slajd {currentSlideIdx + 1})
+                {t('Notatki prelegenta (Slajd')}{' '}{currentSlideIdx + 1})
               </h4>
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 {activeSlide.speakerNotes}
@@ -261,7 +262,7 @@ export const PresentationsModule: React.FC = () => {
             {defenseQuestions.length > 0 && (
               <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
                 <h4 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  Przewidywane pytania komisji Q&A
+                  {t('Przewidywane pytania komisji Q&A')}
                 </h4>
                 <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside">
                   {defenseQuestions.map((q, i) => (
@@ -279,10 +280,10 @@ export const PresentationsModule: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              02. Trener Wystąpień i Próba Czasowa
+              {t('02. Trener Wystąpień i Próba Czasowa')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
-              Włącz stoper, przećwicz swój wstęp lub podsumowanie i sprawdź tempo mówienia (słów/min) oraz analizę retoryczną AI.
+              {t('Włącz stoper, przećwicz swój wstęp lub podsumowanie i sprawdź tempo mówienia (słów/min) oraz analizę retoryczną AI.')}
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
@@ -296,7 +297,7 @@ export const PresentationsModule: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
             >
               {isRehearsing ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {isRehearsing ? 'Stop' : 'Start próby'}
+              {isRehearsing ? 'Stop' : t('Start próby')}
             </button>
             <button
               type="button"
@@ -315,7 +316,7 @@ export const PresentationsModule: React.FC = () => {
           rows={4}
           value={speechText}
           onChange={(e) => setSpeechText(e.target.value)}
-          placeholder="Wpisz lub wklej tekst swojego wystąpienia próbnego, aby AI oceniło tempo, klarowność argumentacji i przygotowało poprawki..."
+          placeholder={t('Wpisz lub wklej tekst swojego wystąpienia próbnego, aby AI oceniło tempo, klarowność argumentacji i przygotowało poprawki...')}
           className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
         />
 
@@ -327,11 +328,11 @@ export const PresentationsModule: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-50"
           >
             {coaching && <Loader2 className="w-4 h-4 animate-spin" />}
-            {coaching ? 'Analiza wystąpienia...' : 'Oceń wystąpienie z Trenerem AI'}
+            {coaching ? t('Analiza wystąpienia...') : t('Oceń wystąpienie z Trenerem AI')}
           </button>
           {coachWpm !== null && (
             <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-              Zmierzone tempo: {coachWpm} słów/min (zalecane: 120–150 słów/min)
+              {t('Zmierzone tempo:')}{' '}{coachWpm}{' '}{t('słów/min (zalecane: 120–150 słów/min)')}
             </span>
           )}
         </div>
@@ -348,7 +349,7 @@ export const PresentationsModule: React.FC = () => {
         <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
             <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-              Zapisane prezentacje badawcze ({savedDecks.length})
+              {t('Zapisane prezentacje badawcze (')}{savedDecks.length})
             </h2>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -357,7 +358,7 @@ export const PresentationsModule: React.FC = () => {
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{d.title}</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-300">
-                    {d.targetAudience} · {d.slidesCount} slajdów · Próba: {d.rehearsalMinutes} min
+                    {d.targetAudience} · {d.slidesCount}{' '}{t('slajdów · Próba:')}{' '}{d.rehearsalMinutes} min
                   </p>
                 </div>
               </div>

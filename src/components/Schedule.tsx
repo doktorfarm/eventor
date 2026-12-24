@@ -3,14 +3,13 @@ import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { UNIVERSITY_RESOURCES } from '../data/academicCatalog';
 import { daysFromToday, isoDate } from '../lib/dates';
 import type { ResourceReservation } from '../types';
+import { locale, t } from '../lib/i18n';
 
 const HOUR_HEIGHT = 64;
 
-const dayFormat = new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
-const shortDayFormat = new Intl.DateTimeFormat('pl-PL', { weekday: 'short' });
 
 /** Midday, so that a change to summer time never moves the date. */
-const parseDate = (iso: string) => new Date(`${iso}T12:00:00`);
+export const parseDate = (iso: string) => new Date(`${iso}T12:00:00`);
 
 const minutes = (time: string) => {
   const [h, m] = time.split(':').map(Number);
@@ -21,7 +20,7 @@ const clock = (date: Date) =>
   `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
 export function formatDay(iso: string): string {
-  const label = dayFormat.format(parseDate(iso));
+  const label = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseDate(iso));
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -32,8 +31,8 @@ export function resourceMark(name: string): { code: string; tone: string } {
   return { code: name.slice(0, 4).toUpperCase(), tone: 'toneNone' };
 }
 
-/** The name without the room number, which the plate already shows. */
-export const resourceTitle = (name: string) => name.replace(/\s*\([A-Z]-\d+\)$/, '');
+/** The name in the chosen language, without the room number, which the plate already shows. */
+export const resourceTitle = (name: string) => t(name).replace(/\s*\([A-Z]-\d+\)$/, '');
 
 export const RoomPlate: React.FC<{ name: string }> = ({ name }) => {
   const { code, tone } = resourceMark(name);
@@ -55,15 +54,15 @@ export const NextUpHero: React.FC<{ reservations: ResourceReservation[]; onOpen:
     return (
       <section className="rounded-xl bg-blue-700 text-white p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
         <div className="space-y-1">
-          <h2 className="text-2xl font-bold">Nie masz żadnych rezerwacji</h2>
-          <p className="text-sm text-blue-100">Zarezerwuj salę, studio lub sprzęt, a termin pojawi się tutaj.</p>
+          <h2 className="text-2xl font-bold">{t('Nie masz żadnych rezerwacji')}</h2>
+          <p className="text-sm text-blue-100">{t('Zarezerwuj salę, studio lub sprzęt, a termin pojawi się tutaj.')}</p>
         </div>
         <button
           type="button"
           onClick={onOpen}
           className="self-start sm:self-auto px-5 py-2.5 text-sm font-semibold bg-white text-blue-800 hover:bg-blue-100 rounded-full whitespace-nowrap"
         >
-          Zarezerwuj termin
+          {t('Zarezerwuj termin')}
         </button>
       </section>
     );
@@ -72,22 +71,22 @@ export const NextUpHero: React.FC<{ reservations: ResourceReservation[]; onOpen:
   const { code, tone } = resourceMark(next.resourceName);
   const running = next.date === today && next.startTime <= time;
   const status = running
-    ? `Trwa do ${next.endTime}`
+    ? t('Trwa do {0}', next.endTime)
     : next.date === today
-      ? `Dzisiaj o ${next.startTime}`
+      ? t('Dzisiaj o {0}', next.startTime)
       : next.date === daysFromToday(1)
-        ? `Jutro o ${next.startTime}`
+        ? t('Jutro o {0}', next.startTime)
         : formatDay(next.date);
 
   return (
     <section className={`${tone} rounded-xl text-white overflow-hidden`} style={{ background: 'var(--tone)' }}>
       <div className="p-7 flex flex-col md:flex-row md:items-center gap-x-10 gap-y-5">
         <div className="shrink-0">
-          <p className="text-sm font-semibold">{next.resourceType === 'room' ? 'Sala' : 'Sprzęt'}</p>
+          <p className="text-sm font-semibold">{next.resourceType === 'room' ? t('Sala') : t('Sprzęt')}</p>
           <p className="text-5xl font-extrabold tracking-tight leading-none my-1" style={{ fontStretch: '112%' }}>
             {code}
           </p>
-          <p className="text-sm font-semibold">{next.location.split(' · ')[0]}</p>
+          <p className="text-sm font-semibold">{t(next.location).split(' · ')[0]}</p>
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <span className="inline-block px-3.5 py-1 text-xs font-bold bg-white rounded-full" style={{ color: 'var(--tone)' }}>
@@ -106,7 +105,7 @@ export const NextUpHero: React.FC<{ reservations: ResourceReservation[]; onOpen:
           onClick={onOpen}
           className="self-start md:self-center px-5 py-2.5 text-sm font-semibold bg-white text-slate-900 hover:bg-blue-100 rounded-full whitespace-nowrap"
         >
-          Otwórz plan
+          {t('Otwórz plan')}
         </button>
       </div>
       {after && (
@@ -116,8 +115,8 @@ export const NextUpHero: React.FC<{ reservations: ResourceReservation[]; onOpen:
           className="w-full px-7 py-3.5 bg-black/20 hover:bg-black/25 flex items-center gap-3 text-sm text-left"
         >
           <span className="whitespace-nowrap tabular-nums">
-            Potem {after.date === next.date ? '' : `${parseDate(after.date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })} `}
-            o {after.startTime}
+            {t('Potem')}{' '}{after.date === next.date ? '' : `${parseDate(after.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} `}
+            {t('o {0}', after.startTime)}
           </span>
           <span className="px-2 py-1 rounded-md bg-white text-slate-900 font-bold leading-none" style={{ fontStretch: '75%' }}>
             {resourceMark(after.resourceName).code}
@@ -166,6 +165,7 @@ export const DaySchedule: React.FC<{
 }> = ({ reservations, loading, day, onDayChange, canCancel, onCancel }) => {
   const [confirming, setConfirming] = useState<string | null>(null);
   const today = daysFromToday(0);
+  const shortDay = new Intl.DateTimeFormat(locale(), { weekday: 'short' });
 
   const week = useMemo(() => {
     const monday = parseDate(day);
@@ -196,7 +196,7 @@ export const DaySchedule: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">{formatDay(day)}</h2>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => shiftWeek(-1)} aria-label="Poprzedni tydzień" className="p-2.5 rounded-full hover:bg-blue-100 dark:hover:bg-slate-800">
+          <button type="button" onClick={() => shiftWeek(-1)} aria-label={t('Poprzedni tydzień')} className="p-2.5 rounded-full hover:bg-blue-100 dark:hover:bg-slate-800">
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
@@ -204,9 +204,9 @@ export const DaySchedule: React.FC<{
             onClick={() => onDayChange(today)}
             className="px-4 py-2 text-sm font-semibold rounded-full border border-slate-200 dark:border-slate-700 hover:bg-blue-100 dark:hover:bg-slate-800"
           >
-            Dzisiaj
+            {t('Dzisiaj')}
           </button>
-          <button type="button" onClick={() => shiftWeek(1)} aria-label="Następny tydzień" className="p-2.5 rounded-full hover:bg-blue-100 dark:hover:bg-slate-800">
+          <button type="button" onClick={() => shiftWeek(1)} aria-label={t('Następny tydzień')} className="p-2.5 rounded-full hover:bg-blue-100 dark:hover:bg-slate-800">
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -222,7 +222,7 @@ export const DaySchedule: React.FC<{
               key={iso}
               type="button"
               aria-pressed={active}
-              aria-label={`${formatDay(iso)}${busy ? ', są rezerwacje' : ''}`}
+              aria-label={`${formatDay(iso)}${busy ? t(', są rezerwacje') : ''}`}
               onClick={() => onDayChange(iso)}
               className={`py-2.5 rounded-[20px] flex flex-col items-center gap-0.5 ${
                 active
@@ -230,7 +230,7 @@ export const DaySchedule: React.FC<{
                   : 'hover:bg-blue-100 dark:hover:bg-slate-800'
               }`}
             >
-              <span className={`text-xs ${active ? '' : 'text-slate-500 dark:text-slate-300'}`}>{shortDayFormat.format(d)}</span>
+              <span className={`text-xs ${active ? '' : 'text-slate-500 dark:text-slate-300'}`}>{shortDay.format(d)}</span>
               <span className={`text-lg leading-6 font-semibold tabular-nums ${iso === today && !active ? 'text-blue-700 dark:text-blue-300' : ''}`}>
                 {d.getDate()}
               </span>
@@ -241,11 +241,11 @@ export const DaySchedule: React.FC<{
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-500 dark:text-slate-300">Wczytywanie planu...</p>
+        <p className="text-sm text-slate-500 dark:text-slate-300">{t('Wczytywanie planu...')}</p>
       ) : items.length === 0 ? (
         <div className="hatch rounded-lg p-8 text-center">
           <span className="inline-block px-4 py-2 text-sm bg-white dark:bg-card rounded-full text-slate-600 dark:text-slate-300">
-            {day < today ? 'Plan pokazuje rezerwacje od dzisiaj' : 'Wolny dzień, brak rezerwacji'}
+            {day < today ? t('Plan pokazuje rezerwacje od dzisiaj') : t('Wolny dzień, brak rezerwacji')}
           </span>
         </div>
       ) : (
@@ -262,7 +262,7 @@ export const DaySchedule: React.FC<{
               return (
                 <article
                   key={r.id}
-                  title={`${r.resourceName}, ${r.startTime}–${r.endTime}, ${r.circleName}: ${r.purpose}`}
+                  title={`${t(r.resourceName)}, ${r.startTime}–${r.endTime}, ${r.circleName}: ${r.purpose}`}
                   className={`slot ${resourceMark(r.resourceName).tone} absolute rounded-md overflow-hidden px-3 py-2 flex items-start gap-3`}
                   style={{ top: top(r.startTime), height, left: `${(lane / lanes) * 100}%`, width: `calc(${100 / lanes}% - 4px)` }}
                 >
@@ -288,7 +288,7 @@ export const DaySchedule: React.FC<{
                           : 'bg-white/80 dark:bg-slate-950/50 text-slate-900 dark:text-white hover:bg-white'
                       }`}
                     >
-                      {confirming === r.id ? 'Na pewno?' : 'Anuluj'}
+                      {confirming === r.id ? t('Na pewno?') : t('Anuluj')}
                     </button>
                   )}
                 </article>

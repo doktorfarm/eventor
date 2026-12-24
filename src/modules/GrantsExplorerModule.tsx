@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import { awardUserXP, createProject } from '../lib/firestoreService';
 import type { GrantOpportunity, ModuleId } from '../types';
+import { t } from '../lib/i18n';
 
 interface GrantsExplorerModuleProps {
   onNavigate: (module: ModuleId) => void;
@@ -29,11 +30,11 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
   const filteredGrants = sortGrants(POLISH_AND_EU_GRANTS).filter((g) => {
     const q = search.toLowerCase();
     const matchText =
-      g.title.toLowerCase().includes(q) ||
-      g.agency.toLowerCase().includes(q) ||
-      g.discipline.toLowerCase().includes(q) ||
-      g.targetAudience.toLowerCase().includes(q) ||
-      g.summary.toLowerCase().includes(q);
+      t(g.title).toLowerCase().includes(q) ||
+      t(g.agency).toLowerCase().includes(q) ||
+      t(g.discipline).toLowerCase().includes(q) ||
+      t(g.targetAudience).toLowerCase().includes(q) ||
+      t(g.summary).toLowerCase().includes(q);
     if (!matchText) return false;
     if (scopeFilter !== 'all' && g.scope !== scopeFilter) return false;
     if (currencyFilter !== 'all' && g.currency !== currencyFilter) return false;
@@ -57,7 +58,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
         await awardUserXP(user.uid, 35);
       }
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Nie udało się uruchomić doradcy grantowego.');
+      setAiError(err instanceof Error ? err.message : t('Nie udało się uruchomić doradcy grantowego.'));
     } finally {
       setLoadingAi(false);
     }
@@ -67,26 +68,26 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
     if (!user) return;
     const numericEstimate = firstAmount(grant.maxAmount) ?? 100000;
     await createProject(user.uid, {
-      title: `Wniosek badawczy: ${grant.title}`,
-      grantProgram: grant.title,
-      fundingSource: grant.agency,
+      title: t('Wniosek badawczy: {0}', t(grant.title)),
+      grantProgram: t(grant.title),
+      fundingSource: t(grant.agency),
       currency: grant.currency,
       totalBudget: numericEstimate,
       startDate: daysFromToday(0),
       endDate: daysFromToday(730),
-      summary: grant.summary,
+      summary: t(grant.summary),
     });
-    setStartedMsg(`Utworzono roboczy projekt grantowy dla „${grant.title}”.`);
+    setStartedMsg(t('Utworzono roboczy projekt grantowy dla „{0}”.', t(grant.title)));
   };
 
   return (
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          Wyszukiwarka Grantów — Polska, Unia Europejska i Świat
+          {t('Wyszukiwarka Grantów — Polska, Unia Europejska i Świat')}
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Aktualny przegląd krajowych (NCN, NCBR, MNiSW, FNP, NAWA) oraz unijnych i międzynarodowych funduszy (Horyzont Europa, ERC, MSCA, COST, Erasmus+, DAAD, Fulbright) dla polskich uczelni.
+          {t('Aktualny przegląd krajowych (NCN, NCBR, MNiSW, FNP, NAWA) oraz unijnych i międzynarodowych funduszy (Horyzont Europa, ERC, MSCA, COST, Erasmus+, DAAD, Fulbright) dla polskich uczelni.')}
         </p>
       </div>
 
@@ -95,10 +96,10 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              Asystent Dopasowania i Recenzji Wniosków Grantowych AI
+              {t('Asystent Dopasowania i Recenzji Wniosków Grantowych AI')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
-              Dobierz optymalny konkurs pod swój temat lub sprawdź szkic wniosku względem kryteriów oceny panelowej.
+              {t('Dobierz optymalny konkurs pod swój temat lub sprawdź szkic wniosku względem kryteriów oceny panelowej.')}
             </p>
           </div>
           <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
@@ -111,7 +112,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              Dobierz granty
+              {t('Dobierz granty')}
             </button>
             <button
               type="button"
@@ -122,7 +123,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                   : 'text-slate-600 dark:text-slate-300'
               }`}
             >
-              Zrecenzuj szkic wniosku
+              {t('Zrecenzuj szkic wniosku')}
             </button>
           </div>
         </div>
@@ -138,8 +139,8 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             <label className="block space-y-1.5 md:col-span-3">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {advisorMode === 'match'
-                  ? 'Opisz temat badawczy, dyscyplinę i etap kariery'
-                  : 'Wklej streszczenie lub fragment opisu skróconego wniosku'}
+                  ? t('Opisz temat badawczy, dyscyplinę i etap kariery')
+                  : t('Wklej streszczenie lub fragment opisu skróconego wniosku')}
               </span>
               <textarea
                 rows={3}
@@ -148,8 +149,8 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder={
                   advisorMode === 'match'
-                    ? 'np. Jesteśmy kołem naukowym biotechnologii, chcemy opracować szybki biosensor elektrochemiczny do wykrywania metali ciężkich w wodzie...'
-                    : 'Wklej hipotezę badawczą, cele projektu i zarys metodologii...'
+                    ? t('np. Jesteśmy kołem naukowym biotechnologii, chcemy opracować szybki biosensor elektrochemiczny do wykrywania metali ciężkich w wodzie...')
+                    : t('Wklej hipotezę badawczą, cele projektu i zarys metodologii...')
                 }
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
@@ -157,7 +158,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             <div className="space-y-3 flex flex-col justify-between">
               <label className="block space-y-1.5">
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Zakres budżetu
+                  {t('Zakres budżetu')}
                 </span>
                 <input
                   type="text"
@@ -172,7 +173,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
               >
                 {loadingAi && <Loader2 className="w-4 h-4 animate-spin" />}
-                {loadingAi ? 'Analizowanie...' : advisorMode === 'match' ? 'Znajdź dopasowanie' : 'Oceń wniosek'}
+                {loadingAi ? t('Analizowanie...') : advisorMode === 'match' ? t('Znajdź dopasowanie') : t('Oceń wniosek')}
               </button>
             </div>
           </div>
@@ -193,7 +194,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             onClick={() => onNavigate('projects-budgets')}
             className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 underline whitespace-nowrap"
           >
-            Przejdź do Projektów i Budżetów
+            {t('Przejdź do Projektów i Budżetów')}
           </button>
         </div>
       )}
@@ -206,7 +207,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Szukaj programu (NCN, ERC, MNiSW, MSCA, NAWA, COST...)"
+            placeholder={t('Szukaj programu (NCN, ERC, MNiSW, MSCA, NAWA, COST...)')}
             className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-card"
           />
         </div>
@@ -223,7 +224,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
-                {sc === 'all' ? 'Wszystkie zasięgi' : sc}
+                {sc === 'all' ? t('Wszystkie zasięgi') : t(sc)}
               </button>
             ))}
           </div>
@@ -254,27 +255,27 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-xs text-slate-500 dark:text-slate-300">
-                  {grant.scope} · {grant.agency} · {grant.discipline}
+                  {t(grant.scope)} · {t(grant.agency)} · {t(grant.discipline)}
                 </p>
                 <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-                  {grant.title}
+                  {t(grant.title)}
                 </h3>
               </div>
               <div className="md:text-right shrink-0 space-y-0.5">
                 <p className="font-mono text-sm font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-                  {grant.maxAmount}
+                  {t(grant.maxAmount)}
                 </p>
                 <p className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-300">
-                  {isGrantOpen(grant) ? 'Nabór do:' : 'Nabór zakończony:'} {grant.deadline}
+                  {isGrantOpen(grant) ? t('Nabór do:') : t('Nabór zakończony:')} {grant.deadline}
                 </p>
               </div>
             </div>
 
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-4xl">
-              {grant.summary}
+              {t(grant.summary)}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-300">
-              Adresaci: {grant.targetAudience} · Kwalifikowalność: {grant.eligibility}
+              {t('Adresaci:')}{' '}{t(grant.targetAudience)}{' '}{t('· Kwalifikowalność:')}{' '}{t(grant.eligibility)}
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -283,7 +284,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                 onClick={() => void handleCreateProjectFromGrant(grant)}
                 className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full whitespace-nowrap"
               >
-                Rozpocznij projekt z tego grantu
+                {t('Rozpocznij projekt z tego grantu')}
               </button>
               <a
                 href={grant.officialUrl}
@@ -291,7 +292,7 @@ export const GrantsExplorerModule: React.FC<GrantsExplorerModuleProps> = ({ onNa
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
               >
-                Strona konkursu
+                {t('Strona konkursu')}
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

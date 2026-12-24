@@ -11,6 +11,7 @@ import {
 } from '../lib/firestoreService';
 import { daysFromToday } from '../lib/dates';
 import type { ProjectExpense, ResearchProject } from '../types';
+import { locale, t } from '../lib/i18n';
 
 const CATEGORY_LABELS: Record<ProjectExpense['category'], string> = {
   aparatura: 'Aparatura badawcza',
@@ -31,7 +32,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
   // Project form
   const [title, setTitle] = useState('');
   const [grantProgram, setGrantProgram] = useState('NCN PRELUDIUM 25');
-  const [fundingSource, setFundingSource] = useState('Narodowe Centrum Nauki');
+  const [fundingSource, setFundingSource] = useState(t('Narodowe Centrum Nauki'));
   const [currency, setCurrency] = useState<'PLN' | 'EUR'>('PLN');
   const [totalBudget, setTotalBudget] = useState('140000');
   const [startDate, setStartDate] = useState(() => daysFromToday(0));
@@ -87,7 +88,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
         totalBudget: Number(totalBudget) || 0,
         startDate,
         endDate,
-        summary: summary.length >= 5 ? summary : `Projekt badawczy finansowany w programie ${grantProgram}.`,
+        summary: summary.length >= 5 ? summary : t('Projekt badawczy finansowany w programie {0}.', grantProgram),
       });
       setTitle('');
       setSummary('');
@@ -140,10 +141,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
       totals[exp.category] = (totals[exp.category] || 0) + exp.amount;
     });
     return Object.entries(totals).map(([key, value]) => ({
-      name: CATEGORY_LABELS[key as ProjectExpense['category']].split(' ')[0],
+      name: t(CATEGORY_LABELS[key as ProjectExpense['category']]).split(' ')[0],
       kwota: value,
     }));
-  }, [expenses]);
+  }, [expenses, locale()]);
 
   const totalPortfolioBudget = projects.reduce((sum, p) => sum + p.totalBudget, 0);
   const totalPortfolioSpent = projects.reduce((sum, p) => sum + p.spentBudget, 0);
@@ -153,10 +154,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            Projekty Naukowe, Budżety Grantowe i Rozliczenia
+            {t('Projekty Naukowe, Budżety Grantowe i Rozliczenia')}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Kontrola wydatkowania środków finansowych, księgowanie faktur w kategoriach kosztów oraz rozliczenia z kwesturą.
+            {t('Kontrola wydatkowania środków finansowych, księgowanie faktur w kategoriach kosztów oraz rozliczenia z kwesturą.')}
           </p>
         </div>
         <button
@@ -165,28 +166,28 @@ export const ProjectsBudgetsModule: React.FC = () => {
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
-          {showProjectForm ? 'Ukryj formularz' : 'Nowy projekt grantowy'}
+          {showProjectForm ? t('Ukryj formularz') : t('Nowy projekt grantowy')}
         </button>
       </div>
 
       {/* Portfolio KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">Aktywne projekty badawcze</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Aktywne projekty badawcze')}</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {projects.length}
           </p>
         </div>
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">Łączny portfel finansowania</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Łączny portfel finansowania')}</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-            {totalPortfolioBudget.toLocaleString('pl-PL')} PLN/EUR
+            {totalPortfolioBudget.toLocaleString(locale())} PLN/EUR
           </p>
         </div>
         <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">Zaksięgowane wydatki i faktury</p>
+          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Zaksięgowane wydatki i faktury')}</p>
           <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-            {totalPortfolioSpent.toLocaleString('pl-PL')} PLN/EUR
+            {totalPortfolioSpent.toLocaleString(locale())} PLN/EUR
           </p>
         </div>
       </div>
@@ -198,23 +199,23 @@ export const ProjectsBudgetsModule: React.FC = () => {
           className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
           <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-            Rejestracja nowego projektu naukowego
+            {t('Rejestracja nowego projektu naukowego')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1.5 md:col-span-2">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Tytuł projektu</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Tytuł projektu')}</span>
               <input
                 type="text"
                 required
                 minLength={3}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="np. System detekcji mikropęknięć kompozytów lotniczych"
+                placeholder={t('np. System detekcji mikropęknięć kompozytów lotniczych')}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Program grantowy</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Program grantowy')}</span>
               <input
                 type="text"
                 required
@@ -224,7 +225,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Instytucja finansująca</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Instytucja finansująca')}</span>
               <input
                 type="text"
                 required
@@ -234,7 +235,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Budżet całkowity</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Budżet całkowity')}</span>
               <input
                 type="number"
                 required
@@ -245,7 +246,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Waluta</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Waluta')}</span>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as 'PLN' | 'EUR')}
@@ -256,7 +257,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
               </select>
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Data rozpoczęcia</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Data rozpoczęcia')}</span>
               <input
                 type="date"
                 value={startDate}
@@ -265,7 +266,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Data zakończenia</span>
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Data zakończenia')}</span>
               <input
                 type="date"
                 value={endDate}
@@ -275,12 +276,12 @@ export const ProjectsBudgetsModule: React.FC = () => {
             </label>
           </div>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Streszczenie i kamienie milowe</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Streszczenie i kamienie milowe')}</span>
             <textarea
               rows={2}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              placeholder="Główne zadania badawcze i oczekiwane rezultaty projektu..."
+              placeholder={t('Główne zadania badawcze i oczekiwane rezultaty projektu...')}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </label>
@@ -290,14 +291,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
               onClick={() => setShowProjectForm(false)}
               className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 rounded-full"
             >
-              Anuluj
+              {t('Anuluj')}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
             >
-              {submitting ? 'Zapisywanie...' : 'Utwórz projekt'}
+              {submitting ? t('Zapisywanie...') : t('Utwórz projekt')}
             </button>
           </div>
         </form>
@@ -310,10 +311,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
         <div className="bg-white dark:bg-card rounded-xl p-10 text-center space-y-3">
           <Receipt className="w-8 h-8 text-slate-400 mx-auto" />
           <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-            Brak projektów badawczych w ewidencji
+            {t('Brak projektów badawczych w ewidencji')}
           </h3>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Dodaj swój pierwszy projekt grantowy, aby rozliczać faktury i monitorować wydatkowanie budżetu.
+            {t('Dodaj swój pierwszy projekt grantowy, aby rozliczać faktury i monitorować wydatkowanie budżetu.')}
           </p>
         </div>
       ) : (
@@ -322,7 +323,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
           <div className="lg:col-span-5 bg-white dark:bg-card rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                Lista projektów ({projects.length})
+                {t('Lista projektów (')}{projects.length})
               </h2>
             </div>
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -348,7 +349,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                     </p>
                     <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       <span>
-                        {p.spentBudget.toLocaleString('pl-PL')} / {p.totalBudget.toLocaleString('pl-PL')} {p.currency}
+                        {p.spentBudget.toLocaleString(locale())} / {p.totalBudget.toLocaleString(locale())} {p.currency}
                       </span>
                       <span>{pct}%</span>
                     </div>
@@ -377,15 +378,15 @@ export const ProjectsBudgetsModule: React.FC = () => {
                 {/* Budget Distribution Chart */}
                 <div className="pt-2">
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mb-3">
-                    Struktura zaksięgowanych kosztów wg kategorii ({selectedProject.currency})
+                    {t('Struktura zaksięgowanych kosztów wg kategorii (')}{selectedProject.currency})
                   </p>
                   <div className="h-44 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData}>
-                        <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="var(--color-slate-400)" />
-                        <YAxis tick={{ fontSize: 11 }} stroke="var(--color-slate-400)" />
+                        <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="#8390b3" />
+                        <YAxis tick={{ fontSize: 11 }} stroke="#8390b3" />
                         <Tooltip />
-                        <Bar dataKey="kwota" fill="var(--color-blue-600)" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="kwota" fill="#2b45e6" radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -397,7 +398,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                   className="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-3"
                 >
                   <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                    Dodaj pozycję kosztową / fakturę do rozliczenia
+                    {t('Dodaj pozycję kosztową / fakturę do rozliczenia')}
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <select
@@ -407,7 +408,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                     >
                       {Object.entries(CATEGORY_LABELS).map(([k, label]) => (
                         <option key={k} value={k}>
-                          {label}
+                          {t(label)}
                         </option>
                       ))}
                     </select>
@@ -416,14 +417,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
                       required
                       value={expTitle}
                       onChange={(e) => setExpTitle(e.target.value)}
-                      placeholder="Nazwa wydatku (np. Kamera termowizyjna FLIR)"
+                      placeholder={t('Nazwa wydatku (np. Kamera termowizyjna FLIR)')}
                       className="px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
                     <input
                       type="text"
                       value={expInvoice}
                       onChange={(e) => setExpInvoice(e.target.value)}
-                      placeholder="Nr faktury (np. FV/2026/0412)"
+                      placeholder={t('Nr faktury (np. FV/2026/0412)')}
                       className="px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
                     <div className="flex gap-2">
@@ -434,7 +435,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                         required
                         value={expAmount}
                         onChange={(e) => setExpAmount(e.target.value)}
-                        placeholder={`Kwota (${selectedProject.currency})`}
+                        placeholder={t('Kwota ({0})', selectedProject.currency)}
                         className="flex-1 min-w-0 px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                       />
                       <button
@@ -442,7 +443,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                         disabled={submitting}
                         className="px-4 py-2 text-sm font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full whitespace-nowrap"
                       >
-                        Zaksięguj
+                        {t('Zaksięguj')}
                       </button>
                     </div>
                   </div>
@@ -451,20 +452,20 @@ export const ProjectsBudgetsModule: React.FC = () => {
                 {/* Expense Table */}
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
                   <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white mb-3">
-                    Ewidencja faktur i rozliczeń ({expenses.length})
+                    {t('Ewidencja faktur i rozliczeń (')}{expenses.length})
                   </h3>
                   {expenses.length === 0 ? (
                     <p className="text-sm text-slate-500 dark:text-slate-300">
-                      Nie dodano jeszcze szczegółowych pozycji faktur dla tego projektu.
+                      {t('Nie dodano jeszcze szczegółowych pozycji faktur dla tego projektu.')}
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="text-left text-xs text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                            <th className="py-2 pr-3 font-medium">Pozycja i kategoria</th>
-                            <th className="py-2 px-3 font-medium">Faktura</th>
-                            <th className="py-2 px-3 font-medium text-right">Kwota</th>
+                            <th className="py-2 pr-3 font-medium">{t('Pozycja i kategoria')}</th>
+                            <th className="py-2 px-3 font-medium">{t('Faktura')}</th>
+                            <th className="py-2 px-3 font-medium text-right">{t('Kwota')}</th>
                             <th className="py-2 pl-3 font-medium text-right">Status</th>
                           </tr>
                         </thead>
@@ -473,13 +474,13 @@ export const ProjectsBudgetsModule: React.FC = () => {
                             <tr key={exp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                               <td className="py-2.5 pr-3">
                                 <div className="font-medium text-slate-900 dark:text-white">{exp.title}</div>
-                                <div className="text-xs text-slate-500 dark:text-slate-300">{CATEGORY_LABELS[exp.category]}</div>
+                                <div className="text-xs text-slate-500 dark:text-slate-300">{t(CATEGORY_LABELS[exp.category])}</div>
                               </td>
                               <td className="py-2.5 px-3 font-mono text-xs text-slate-600 dark:text-slate-300">
                                 {exp.invoiceNumber}
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-white">
-                                {exp.amount.toLocaleString('pl-PL')} {selectedProject.currency}
+                                {exp.amount.toLocaleString(locale())} {selectedProject.currency}
                               </td>
                               <td className="py-2.5 pl-3 text-right text-xs">
                                 {isAdmin && exp.status === 'submitted' ? (
@@ -489,14 +490,14 @@ export const ProjectsBudgetsModule: React.FC = () => {
                                       onClick={() => void handleApproveExpense(exp, 'approved')}
                                       className="text-emerald-700 dark:text-emerald-400 font-medium hover:underline"
                                     >
-                                      Zatwierdź
+                                      {t('Zatwierdź')}
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => void handleApproveExpense(exp, 'rejected')}
                                       className="text-red-600 dark:text-red-400 font-medium hover:underline"
                                     >
-                                      Odrzuć
+                                      {t('Odrzuć')}
                                     </button>
                                   </div>
                                 ) : (
@@ -510,10 +511,10 @@ export const ProjectsBudgetsModule: React.FC = () => {
                                     }
                                   >
                                     {exp.status === 'approved'
-                                      ? 'Rozliczona'
+                                      ? t('Rozliczona')
                                       : exp.status === 'rejected'
-                                        ? 'Do korekty'
-                                        : 'Złożona'}
+                                        ? t('Do korekty')
+                                        : t('Złożona')}
                                   </span>
                                 )}
                               </td>

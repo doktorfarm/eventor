@@ -12,11 +12,12 @@ import {
   listPublications,
 } from '../lib/firestoreService';
 import type { DeaneryReport } from '../types';
+import { locale, t } from '../lib/i18n';
 
 export const DeaneryReportsModule: React.FC = () => {
   const { user, profile, isAdmin } = useAuth();
   const [reports, setReports] = useState<DeaneryReport[]>([]);
-  const [circleName, setCircleName] = useState('Koło Naukowe Sztucznej Inteligencji i Robotyki');
+  const [circleName, setCircleName] = useState(t('Koło Naukowe Sztucznej Inteligencji i Robotyki'));
   const [academicYear, setAcademicYear] = useState(() => currentAcademicYear());
   const [highlights, setHighlights] = useState('');
   const [generatedText, setGeneratedText] = useState('');
@@ -37,7 +38,7 @@ export const DeaneryReportsModule: React.FC = () => {
     const totalBudget = projects.reduce((acc, p) => acc + p.totalBudget, 0);
     const totalSpent = projects.reduce((acc, p) => acc + p.spentBudget, 0);
     setMetricsSnapshot(
-      `Aktywne koła w systemie: ${circles.length}; Projekty badawcze: ${projects.length}; Portfel budżetowy: ${totalBudget.toLocaleString('pl-PL')} PLN; Wykorzystanie: ${totalSpent.toLocaleString('pl-PL')} PLN; Publikacje naukowe: ${pubs.length}.`
+      t('Aktywne koła w systemie: {0}; Projekty badawcze: {1}; Portfel budżetowy: {2} PLN; Wykorzystanie: {3} PLN; Publikacje naukowe: {4}.', circles.length, projects.length, totalBudget.toLocaleString(locale()), totalSpent.toLocaleString(locale()), pubs.length)
     );
   };
 
@@ -58,7 +59,7 @@ export const DeaneryReportsModule: React.FC = () => {
         });
       setGeneratedText(data.reportText || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Nie udało się wygenerować raportu.');
+      setError(err instanceof Error ? err.message : t('Nie udało się wygenerować raportu.'));
     } finally {
       setGenerating(false);
     }
@@ -69,7 +70,7 @@ export const DeaneryReportsModule: React.FC = () => {
     setSaving(true);
     try {
       await createDeaneryReport(user.uid, {
-        title: `Sprawozdanie roczne ${academicYear} — ${circleName}`,
+        title: t('Sprawozdanie roczne {0} — {1}', academicYear, circleName),
         circleName,
         academicYear,
         summaryText: generatedText,
@@ -96,10 +97,10 @@ export const DeaneryReportsModule: React.FC = () => {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          Automatyczne Raporty z Działalności dla Dziekanatu
+          {t('Automatyczne Raporty z Działalności dla Dziekanatu')}
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Synteza danych z projektów, rozliczeń budżetowych i dorobku publikacyjnego w gotowy dokument sprawozdawczy do złożenia w dziekanacie.
+          {t('Synteza danych z projektów, rozliczeń budżetowych i dorobku publikacyjnego w gotowy dokument sprawozdawczy do złożenia w dziekanacie.')}
         </p>
       </div>
 
@@ -108,10 +109,10 @@ export const DeaneryReportsModule: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              Generator sprawozdania dziekanatowego
+              {t('Generator sprawozdania dziekanatowego')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
-              Dane źródłowe z bazy: {metricsSnapshot || 'Wczytywanie wskaźników...'}
+              {t('Dane źródłowe z bazy:')}{' '}{metricsSnapshot || t('Wczytywanie wskaźników...')}
             </p>
           </div>
         </div>
@@ -124,7 +125,7 @@ export const DeaneryReportsModule: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label className="block space-y-1.5 md:col-span-2">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Koło naukowe / jednostka</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Koło naukowe / jednostka')}</span>
             <input
               type="text"
               value={circleName}
@@ -133,7 +134,7 @@ export const DeaneryReportsModule: React.FC = () => {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Rok akademicki</span>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Rok akademicki')}</span>
             <input
               type="text"
               value={academicYear}
@@ -145,13 +146,13 @@ export const DeaneryReportsModule: React.FC = () => {
 
         <label className="block space-y-1.5">
           <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            Dodatkowe osiągnięcia, nagrody konferencyjne i wydarzenia do uwzględnienia
+            {t('Dodatkowe osiągnięcia, nagrody konferencyjne i wydarzenia do uwzględnienia')}
           </span>
           <textarea
             rows={3}
             value={highlights}
             onChange={(e) => setHighlights(e.target.value)}
-            placeholder="np. I miejsce na Ogólnopolskiej Konferencji Robotyki, 3 warsztaty otwarte dla 120 studentów, złożony wniosek NCN PRELUDIUM..."
+            placeholder={t('np. I miejsce na Ogólnopolskiej Konferencji Robotyki, 3 warsztaty otwarte dla 120 studentów, złożony wniosek NCN PRELUDIUM...')}
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
           />
         </label>
@@ -164,7 +165,7 @@ export const DeaneryReportsModule: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
           >
             {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-            {generating ? 'Syntetyzowanie sprawozdania...' : 'Wygeneruj raport dla dziekanatu'}
+            {generating ? t('Syntetyzowanie sprawozdania...') : t('Wygeneruj raport dla dziekanatu')}
           </button>
         </div>
 
@@ -172,7 +173,7 @@ export const DeaneryReportsModule: React.FC = () => {
           <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                Podgląd i edycja wygenerowanego raportu
+                {t('Podgląd i edycja wygenerowanego raportu')}
               </span>
               <textarea
                 rows={12}
@@ -188,7 +189,7 @@ export const DeaneryReportsModule: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Download className="w-3.5 h-3.5" />
-                Pobierz Markdown
+                {t('Pobierz Markdown')}
               </button>
               <button
                 type="button"
@@ -196,7 +197,7 @@ export const DeaneryReportsModule: React.FC = () => {
                 onClick={() => void handleSaveReport('draft')}
                 className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded-full"
               >
-                Zapisz jako szkic
+                {t('Zapisz jako szkic')}
               </button>
               <button
                 type="button"
@@ -205,7 +206,7 @@ export const DeaneryReportsModule: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-blue-600 rounded-full"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
-                Przekaż do Dziekanatu
+                {t('Przekaż do Dziekanatu')}
               </button>
             </div>
           </div>
@@ -216,12 +217,12 @@ export const DeaneryReportsModule: React.FC = () => {
       <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-            Archiwum sprawozdań dziekanatowych ({reports.length})
+            {t('Archiwum sprawozdań dziekanatowych (')}{reports.length})
           </h2>
         </div>
         {reports.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-300">
-            Nie zapisano jeszcze żadnego sprawozdania rocznego.
+            {t('Nie zapisano jeszcze żadnego sprawozdania rocznego.')}
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -247,17 +248,17 @@ export const DeaneryReportsModule: React.FC = () => {
                     }`}
                   >
                     {rep.status === 'approved'
-                      ? 'Zatwierdzony przez Dziekanat'
+                      ? t('Zatwierdzony przez Dziekanat')
                       : rep.status === 'submitted'
-                        ? 'Złożony do weryfikacji'
-                        : 'Szkic'}
+                        ? t('Złożony do weryfikacji')
+                        : t('Szkic')}
                   </span>
                   <button
                     type="button"
                     onClick={() => exportMarkdown(rep.title, rep.summaryText)}
                     className="text-xs font-medium text-slate-700 dark:text-slate-300 hover:underline"
                   >
-                    Eksportuj
+                    {t('Eksportuj')}
                   </button>
                   {isAdmin && rep.status !== 'approved' && (
                     <button
@@ -265,7 +266,7 @@ export const DeaneryReportsModule: React.FC = () => {
                       onClick={() => void approveDeaneryReport(rep.id).then(loadReportsAndStats)}
                       className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full"
                     >
-                      Zatwierdź
+                      {t('Zatwierdź')}
                     </button>
                   )}
                 </div>
