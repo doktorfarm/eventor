@@ -799,4 +799,8 @@ export const en: Record<string, string> = {
   'Dostęp lokalny i zdalny SSH na czas treningu modeli': 'Local and remote SSH access while you train models',
   '4x Shure SM7B, mikser RODECaster Pro II, kabina akustyczna': '4x Shure SM7B, RODECaster Pro II mixer, acoustic booth',
   '2x kamera Sony FX30, mikroporty bezprzewodowe, statywy': '2x Sony FX30 camera, wireless microphones, tripods',
+  'Zaprojektuj badanie': 'Design a study',
+  'Publication Workspace prowadzi od pytania badawczego, przez liczebność próby i plan analizy, do gotowego protokołu.':
+    'Publication Workspace takes you from the research question, through sample size and the analysis plan, to a finished protocol.',
+  'Publication Workspace jest na razie dostępny tylko po polsku.': 'Publication Workspace is only available in Polish for now.',
 };

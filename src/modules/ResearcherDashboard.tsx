@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Database, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowRight, Database, FlaskConical, Loader2, RefreshCw } from 'lucide-react';
 import { isGrantOpen, sortGrants } from '../lib/dates';
 import { postAi } from '../lib/api';
 import { NextUpHero, RoomPlate, resourceTitle } from '../components/Schedule';
@@ -168,6 +168,23 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
           </p>
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={() => onNavigate('workspace')}
+        className="w-full text-left bg-white dark:bg-card border-2 border-transparent hover:border-blue-400 rounded-xl p-5 flex items-center gap-4 transition-colors"
+      >
+        <span className="grid place-items-center w-11 h-11 rounded-[12px] bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-400 shrink-0">
+          <FlaskConical className="w-5 h-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold text-slate-900 dark:text-white">{t('Zaprojektuj badanie')}</span>
+          <span className="block text-xs text-slate-500 dark:text-slate-300 mt-0.5">
+            {t('Publication Workspace prowadzi od pytania badawczego, przez liczebność próby i plan analizy, do gotowego protokołu.')}
+          </span>
+        </span>
+        <ArrowRight className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+      </button>
 
       {/* AI Content Recommendations Engine */}
       <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">

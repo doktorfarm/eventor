@@ -46,7 +46,11 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,jpg}'],
+          globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2,jpg}'],
+          // Loaded only when someone analyses an Excel file.
+          globIgnores: ['workspace/assets/vendor/**'],
+          // The Publication Workspace page is its own document, not a route of this app.
+          navigateFallbackDenylist: [/^\/workspace\//, /^\/api\//],
         },
         devOptions: {
           enabled: true,
