@@ -28,7 +28,12 @@ interface AuthContextValue {
   authReady: boolean;
   profile: UserProfile | null;
   privatePii: UserPrivatePII | null;
+  /** Sees and manages everything: a chief admin or an STN member. */
   isAdmin: boolean;
+  /** Also gives out admin rights and edits the STN member list. */
+  isChiefAdmin: boolean;
+  /** Whether this person may approve or reject something this owner submitted. */
+  canDecideFor: (ownerId: string) => boolean;
   notifications: PushNotification[];
   unreadCount: number;
   login: () => Promise<void>;
@@ -44,7 +49,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [privatePii, setPrivatePii] = useState<UserPrivatePII | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isChiefAdmin, setIsChiefAdmin] = useState(false);
+  const [isStnMember, setIsStnMember] = useState(false);
   const [notifications, setNotifications] = useState<PushNotification[]>([]);
 
   const ensureUserDocuments = async (firebaseUser: User) => {
@@ -61,7 +67,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       adminFlag = isBootstrapAdmin;
     }
-    setIsAdmin(adminFlag);
+    setIsChiefAdmin(adminFlag);
+
+    let stnFlag = false;
+    if (firebaseUser.email && firebaseUser.emailVerified) {
+      const memberRef = doc(db, 'stnMembers', firebaseUser.email.toLowerCase());
+      try {
+        const member = await getDoc(memberRef);
+        stnFlag = member.exists();
+        // Links the account to the list entry. Admin rights do not depend on it.
+        if (stnFlag && member.data()?.uid !== uid) await updateDoc(memberRef, { uid });
+      } catch (err) {
+        console.warn('STN member list:', err);
+      }
+    }
+    setIsStnMember(stnFlag);
 
     const profileRef = doc(db, 'users', uid);
     try {
@@ -128,7 +148,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setProfile(null);
         setPrivatePii(null);
-        setIsAdmin(false);
+        setIsChiefAdmin(false);
+        setIsStnMember(false);
         setNotifications([]);
         setAuthReady(true);
       }
@@ -182,6 +203,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const isAdmin = isChiefAdmin || isStnMember;
+  const canDecideFor = (ownerId: string) => isChiefAdmin || (isStnMember && ownerId !== uid);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
@@ -192,6 +215,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         privatePii,
         isAdmin,
+        isChiefAdmin,
+        canDecideFor,
         notifications,
         unreadCount,
         login,

@@ -11,6 +11,7 @@ import {
   listLeaderboardUsers,
   listProjects,
   listReservations,
+  listStnMembers,
   setCircleStatus,
   updateUserRoleByAdmin,
 } from '../lib/firestoreService';
@@ -20,18 +21,21 @@ import type {
   ResearchProject,
   ResourceReservation,
   ScientificCircle,
+  StnMember,
   UserProfile,
 } from '../types';
 import { locale, t } from '../lib/i18n';
+import { StnMembersPanel } from './StnMembersPanel';
 
 export const AdminDashboard: React.FC = () => {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isChiefAdmin, canDecideFor } = useAuth();
   const [circles, setCircles] = useState<ScientificCircle[]>([]);
   const [projects, setProjects] = useState<ResearchProject[]>([]);
   const [reports, setReports] = useState<DeaneryReport[]>([]);
   const [reservations, setReservations] = useState<ResourceReservation[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [adminIds, setAdminIds] = useState<string[]>([]);
+  const [stnMembers, setStnMembers] = useState<StnMember[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -39,7 +43,7 @@ export const AdminDashboard: React.FC = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const [c, p, rep, res, u, logs, admins] = await Promise.all([
+      const [c, p, rep, res, u, logs, admins, members] = await Promise.all([
         listCircles(),
         listProjects(user.uid, isAdmin),
         listDeaneryReports(user.uid, isAdmin),
@@ -47,6 +51,7 @@ export const AdminDashboard: React.FC = () => {
         listLeaderboardUsers(),
         listAuditLogs(user.uid, isAdmin),
         isAdmin ? listAdminIds() : Promise.resolve([]),
+        isAdmin ? listStnMembers() : Promise.resolve([]),
       ]);
       setCircles(c);
       setProjects(p);
@@ -55,6 +60,7 @@ export const AdminDashboard: React.FC = () => {
       setUsers(u);
       setAuditLogs(logs);
       setAdminIds(admins);
+      setStnMembers(members);
     } finally {
       setLoading(false);
     }
@@ -66,7 +72,7 @@ export const AdminDashboard: React.FC = () => {
 
   // A profile can say "admin" without being in the registry; show the real rights.
   const actualRole = (u: UserProfile): UserProfile['role'] => {
-    if (adminIds.includes(u.id) || u.id === user?.uid) return 'admin';
+    if (adminIds.includes(u.id) || (u.id === user?.uid && isChiefAdmin)) return 'admin';
     return u.role === 'admin' ? 'researcher' : u.role;
   };
 
@@ -198,13 +204,19 @@ export const AdminDashboard: React.FC = () => {
                         <p className="text-sm font-medium text-slate-900 dark:text-white">{rep.title}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-300">{rep.circleName} · {rep.academicYear}</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void approveDeaneryReport(rep.id).then(loadAll)}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full shrink-0"
-                      >
-                        {t('Zatwierdź raport')}
-                      </button>
+                      {canDecideFor(rep.ownerId) ? (
+                        <button
+                          type="button"
+                          onClick={() => void approveDeaneryReport(rep.id).then(loadAll)}
+                          className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full shrink-0"
+                        >
+                          {t('Zatwierdź raport')}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-500 dark:text-slate-300 text-right">
+                          {t('Twój raport zatwierdzi inna osoba')}
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -267,20 +279,33 @@ export const AdminDashboard: React.FC = () => {
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{u.displayName}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-300 truncate">{t(u.faculty)}</p>
                     </div>
-                    <select
-                      value={actualRole(u)}
-                      disabled={u.id === user?.uid}
-                      title={u.id === user?.uid ? t('Nie możesz zmienić własnej roli') : undefined}
-                      onChange={(e) =>
-                        void handleRoleChange(u, e.target.value as UserProfile['role'])
-                      }
-                      aria-label={t('Rola użytkownika {0}', u.displayName)}
-                      className="px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                    >
-                      <option value="student">Student</option>
-                      <option value="researcher">{t('Naukowiec')}</option>
-                      <option value="admin">Administrator</option>
-                    </select>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {stnMembers.some((m) => m.uid === u.id) && (
+                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                          {t('Administrator STN')}
+                        </span>
+                      )}
+                      <select
+                        value={actualRole(u)}
+                        disabled={u.id === user?.uid || !isChiefAdmin}
+                        title={
+                          u.id === user?.uid
+                            ? t('Nie możesz zmienić własnej roli')
+                            : isChiefAdmin
+                              ? undefined
+                              : t('Role zmienia tylko główny administrator')
+                        }
+                        onChange={(e) =>
+                          void handleRoleChange(u, e.target.value as UserProfile['role'])
+                        }
+                        aria-label={t('Rola użytkownika {0}', u.displayName)}
+                        className="px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="student">Student</option>
+                        <option value="researcher">{t('Naukowiec')}</option>
+                        <option value="admin">{t('Główny administrator')}</option>
+                      </select>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -288,6 +313,9 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </>
       )}
+
+      {/* Outside the loading switch, so its form keeps what was typed */}
+      <StnMembersPanel members={stnMembers} users={users} onChange={loadAll} />
     </div>
   );
 };

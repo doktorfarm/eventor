@@ -34,7 +34,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
     if (!user) return;
     const [circles, projs, pubs, pods, resList] = await Promise.all([
       listCircles(),
-      listProjects(user.uid, isAdmin),
+      listProjects(user.uid, false),
       listPublications(user.uid),
       listPodcasts(),
       listReservations(),
@@ -51,7 +51,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
 
   useEffect(() => {
     void loadOverview();
-  }, [user?.uid, isAdmin]);
+  }, [user?.uid]);
 
   const fetchAIRecommendations = async () => {
     setRecError(null);

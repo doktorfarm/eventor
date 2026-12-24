@@ -35,6 +35,15 @@ export interface UserProfile {
   updatedAt?: Timestamp;
 }
 
+/** `/stnMembers/{email}`: being on this list gives admin rights. */
+export interface StnMember {
+  email: string;
+  addedBy: string;
+  /** Set when the member signs in for the first time. */
+  uid?: string;
+  createdAt?: Timestamp;
+}
+
 export interface UserPrivatePII {
   uid: string;
   email: string;

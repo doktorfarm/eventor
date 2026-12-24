@@ -1,8 +1,9 @@
 # Security Specification & Payload-First Threat Model (AkademiaOS)
 
 ## 1. Data Invariants
-1. **PII Isolation (RODO)**: Personal identifiers (`email`, `studentIndexNumber`, `universitySystemId`, RODO consent flags) are stored exclusively in `/users/{userId}/private/{docId}` and are readable/writable ONLY by `isOwner(userId)` or `isAdmin()`.
-2. **No Self-Assigned Admin Privileges**: Users creating `/users/{userId}` can only assign `role` in `['student', 'researcher']` (never `'admin'`), and cannot mutate `role` to `'admin'` on update. Admin status is resolved solely from `/admins/{uid}` or verified bootstrap email.
+1. **PII Isolation (RODO)**: Personal identifiers (`email`, `studentIndexNumber`, `universitySystemId`, RODO consent flags) are stored exclusively in `/users/{userId}/private/{docId}` and are readable/writable ONLY by `isOwner(userId)` or `isChiefAdmin()` (the app owner and `/admins`).
+2. **No Self-Assigned Admin Privileges**: Users creating `/users/{userId}` can only assign `role` in `['student', 'researcher']` (never `'admin'`), and cannot mutate `role` to `'admin'` on update. Admin status is resolved solely from `/admins/{uid}`, the verified bootstrap email (both chief admins), or `/stnMembers/{email}`.
+   - **STN members** (`/stnMembers/{email}`, matched to the verified sign-in e-mail) are admins who also run their own research. They cannot read others' private data, change roles, edit the member list, or approve their own expenses and reports.
 3. **Master Gate Relational Sync**:
    - `/circles/{circleId}/applications/{applicationId}` requires `/circles/{circleId}` to exist.
    - `/projects/{projectId}/expenses/{expenseId}` requires `/projects/{projectId}` to exist and caller to be the project owner or an admin.
@@ -24,6 +25,8 @@
 10. **Value Poisoning on Update**: Update `/projects/p1` setting `totalBudget: "unlimited"` or `summary` > 1200 chars.
 11. **Cross-User Notification Read**: User `u2` lists `/notifications` where `userId == "u1"`.
 12. **Audit Log Tampering**: Non-admin user attempts `update` or `delete` on `/auditLogs/log1`.
+13. **Self-Listing**: Signed-in user creates `/stnMembers/<own e-mail>`, or an STN member adds someone else.
+14. **STN Self-Approval**: STN member sets their own expense or report to `status: "approved"`.
 - **Self-Approved Circle**: Non-admin creates `/circles/c1` with `status: "active"`, or its owner changes `pending` to `active`.
 - **Board Takeover**: Board member adds themselves or others to `managerIds`, or changes the budget.
 - **Page Hijack**: Owner of circle A overwrites `/circlePages/<slug of circle B>` or points `pageSlug` at it.

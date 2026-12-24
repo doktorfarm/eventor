@@ -21,11 +21,27 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    function isAdmin() {
+    // The app owner and people in /admins. Only they give out admin rights and read private data.
+    function isChiefAdmin() {
       return isVerified() && (
         request.auth.token.email == 'krzysztofgolacki@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
+    }
+
+    // People on the STN member list, recognised by the verified e-mail they sign in with.
+    function isStnMember() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/stnMembers/$(request.auth.token.email.lower()));
+    }
+
+    function isAdmin() {
+      return isChiefAdmin() || isStnMember();
+    }
+
+    // STN members run their own research too, so they cannot approve their own invoices and reports.
+    function canDecideFor(ownerId) {
+      return isChiefAdmin() || (isStnMember() && ownerId != request.auth.uid);
     }
 
     function isValidId(id) {
@@ -55,6 +71,11 @@ service cloud.firestore {
         isValidId(data.uid) &&
         isStringBetween(data.grantedBy, 1, 128) &&
         data.createdAt is timestamp;
+    }
+
+    function isValidMemberEmail(email) {
+      return email is string && email.size() <= 128 &&
+        email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}$');
     }
 
     function isValidUserProfile(data) {
@@ -327,8 +348,25 @@ service cloud.firestore {
     match /admins/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().createdAt == request.time;
-      allow update, delete: if isValidId(userId) && isAdmin();
+      allow create: if isValidId(userId) && isChiefAdmin() && isValidAdminRecord(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(userId) && isChiefAdmin();
+    }
+
+    // 1b. STN Member List (document id = e-mail). Being on it gives admin rights.
+    match /stnMembers/{email} {
+      allow get: if isVerified() && (request.auth.token.email.lower() == email || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isChiefAdmin() && isValidMemberEmail(email) &&
+        incoming().keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+        incoming().email == email &&
+        incoming().addedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      // On first sign-in the member links their account, so the list can show who joined.
+      allow update: if isVerified() && request.auth.token.email.lower() == email &&
+        incoming().uid == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['uid']);
+      allow delete: if isChiefAdmin() || (isVerified() && request.auth.token.email.lower() == email);
     }
 
     // 2. Public Academic Profiles (PII-Free)
@@ -338,14 +376,15 @@ service cloud.firestore {
       allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == request.auth.uid &&
-        (incoming().role in ['student', 'researcher'] || isAdmin()) &&
+        (incoming().role in ['student', 'researcher'] || isChiefAdmin()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
-          isAdmin() ||
+          isChiefAdmin() ||
+          (isAdmin() && incoming().role == existing().role) ||
           (isOwner(userId) &&
             incoming().role == existing().role &&
             incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'academicTitle', 'faculty', 'department', 'xp', 'level', 'badgesCount', 'updatedAt']))
@@ -354,8 +393,8 @@ service cloud.firestore {
 
       // Strictly isolated Private PII & RODO Consents
       match /private/{docId} {
-        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isChiefAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isChiefAdmin());
         allow create: if isValidId(userId) && isValidId(docId) && isVerified() && isOwner(userId) &&
           isValidUserPrivatePII(incoming()) &&
           incoming().uid == request.auth.uid &&
@@ -365,9 +404,9 @@ service cloud.firestore {
           incoming().uid == existing().uid &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
-          (isOwner(userId) || isAdmin()) &&
+          (isOwner(userId) || isChiefAdmin()) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['email', 'studentIndexNumber', 'universitySystemId', 'rodoConsentProcessing', 'rodoConsentNotifications', 'rodoConsentAnalytics', 'pushEnabled', 'preferredLanguage', 'updatedAt']);
-        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isChiefAdmin());
       }
     }
 
@@ -492,7 +531,7 @@ service cloud.firestore {
           isValidProjectExpense(incoming()) &&
           incoming().projectId == projectId &&
           incoming().ownerId == request.auth.uid &&
-          (incoming().status in ['draft', 'submitted'] || isAdmin()) &&
+          (incoming().status in ['draft', 'submitted'] || isChiefAdmin()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/projects/$(projectId)) &&
@@ -504,7 +543,7 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/projects/$(projectId)) && (
-            isAdmin() ||
+            canDecideFor(existing().ownerId) ||
             (existing().ownerId == request.auth.uid &&
               existing().status != 'approved' &&
               incoming().status in ['draft', 'submitted'] &&
@@ -608,7 +647,7 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
-          isAdmin() ||
+          canDecideFor(existing().ownerId) ||
           (existing().ownerId == request.auth.uid &&
             existing().status != 'approved' &&
             incoming().status in ['draft', 'submitted'] &&

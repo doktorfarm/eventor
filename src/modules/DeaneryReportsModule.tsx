@@ -15,7 +15,7 @@ import type { DeaneryReport } from '../types';
 import { locale, t } from '../lib/i18n';
 
 export const DeaneryReportsModule: React.FC = () => {
-  const { user, profile, isAdmin } = useAuth();
+  const { user, profile, isAdmin, canDecideFor } = useAuth();
   const [reports, setReports] = useState<DeaneryReport[]>([]);
   const [circleName, setCircleName] = useState(t('Koło Naukowe Sztucznej Inteligencji i Robotyki'));
   const [academicYear, setAcademicYear] = useState(() => currentAcademicYear());
@@ -260,7 +260,7 @@ export const DeaneryReportsModule: React.FC = () => {
                   >
                     {t('Eksportuj')}
                   </button>
-                  {isAdmin && rep.status !== 'approved' && (
+                  {canDecideFor(rep.ownerId) && rep.status !== 'approved' && (
                     <button
                       type="button"
                       onClick={() => void approveDeaneryReport(rep.id).then(loadReportsAndStats)}

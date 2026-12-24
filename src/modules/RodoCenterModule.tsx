@@ -116,7 +116,7 @@ export const RodoCenterModule: React.FC = () => {
 
   const handleEraseAccount = async () => {
     if (!user) return;
-    await anonymizeAndEraseUserData(user.uid);
+    await anonymizeAndEraseUserData(user.uid, user.email);
     await logout();
   };
 

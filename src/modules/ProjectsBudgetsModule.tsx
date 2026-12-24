@@ -22,7 +22,9 @@ const CATEGORY_LABELS: Record<ProjectExpense['category'], string> = {
 };
 
 export const ProjectsBudgetsModule: React.FC = () => {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, canDecideFor } = useAuth();
+  // Admins do their own research too, so they start with it and can switch to everyone's.
+  const [showAll, setShowAll] = useState(false);
   const [projects, setProjects] = useState<ResearchProject[]>([]);
   const [selectedProject, setSelectedProject] = useState<ResearchProject | null>(null);
   const [expenses, setExpenses] = useState<ProjectExpense[]>([]);
@@ -50,7 +52,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const list = await listProjects(user.uid, isAdmin);
+      const list = await listProjects(user.uid, isAdmin && showAll);
       setProjects(list);
       if (list.length > 0 && !selectedProject) {
         setSelectedProject(list[0]);
@@ -65,7 +67,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
 
   useEffect(() => {
     void loadProjects();
-  }, [user?.uid, isAdmin]);
+  }, [user?.uid, isAdmin, showAll]);
 
   useEffect(() => {
     if (!user || !selectedProject) {
@@ -169,6 +171,26 @@ export const ProjectsBudgetsModule: React.FC = () => {
           {showProjectForm ? t('Ukryj formularz') : t('Nowy projekt grantowy')}
         </button>
       </div>
+
+      {isAdmin && (
+        <div role="group" aria-label={t('Czyje projekty pokazać')} className="inline-flex gap-1 p-1 rounded-full bg-white dark:bg-card">
+          {[false, true].map((all) => (
+            <button
+              key={String(all)}
+              type="button"
+              aria-pressed={showAll === all}
+              onClick={() => setShowAll(all)}
+              className={`px-4 py-2 text-sm font-semibold rounded-full transition-colors ${
+                showAll === all
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {all ? t('Wszystkie projekty') : t('Moje badania')}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Portfolio KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -343,6 +365,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                   >
                     <p className="text-xs text-slate-500 dark:text-slate-300">
                       {p.grantProgram} · {p.startDate} — {p.endDate}
+                      {showAll && p.ownerId === user?.uid && ` · ${t('Twój projekt')}`}
                     </p>
                     <p className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">
                       {p.title}
@@ -483,7 +506,7 @@ export const ProjectsBudgetsModule: React.FC = () => {
                                 {exp.amount.toLocaleString(locale())} {selectedProject.currency}
                               </td>
                               <td className="py-2.5 pl-3 text-right text-xs">
-                                {isAdmin && exp.status === 'submitted' ? (
+                                {canDecideFor(exp.ownerId) && exp.status === 'submitted' ? (
                                   <div className="inline-flex items-center gap-2">
                                     <button
                                       type="button"
