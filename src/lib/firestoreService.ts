@@ -1,5 +1,7 @@
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -16,11 +18,14 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
+import { circleFacts, readPage } from './circlePage';
 import { daysFromToday, isGrantOpen, isoDate, sortGrants } from './dates';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
   AuditLog,
   CircleApplication,
+  CirclePage,
+  CirclePageContent,
   DeaneryReport,
   PodcastEpisode,
   PodcastSubscription,
@@ -155,7 +160,8 @@ export async function createCircle(
     description: string;
     annualBudgetPln: number;
     recruitmentOpen: boolean;
-  }
+  },
+  isAdmin: boolean
 ) {
   const path = 'circles';
   try {
@@ -166,7 +172,8 @@ export async function createCircle(
       faculty: clip(payload.faculty, 120),
       supervisor: clip(payload.supervisor, 100),
       description: clip(payload.description, 1000),
-      status: 'active',
+      // Someone else has to confirm that the circle is real.
+      status: isAdmin ? 'active' : 'pending',
       annualBudgetPln: Math.max(0, Number(payload.annualBudgetPln) || 0),
       spentPln: 0,
       membersCount: 1,
@@ -178,8 +185,10 @@ export async function createCircle(
       awardUserXP(ownerId, 60),
       sendSmartNotification(
         ownerId,
-        t('Utworzono koło naukowe {0}', clip(payload.acronym, 20)),
-        t('Koło „{0}” zostało zarejestrowane i jest gotowe na nabór członków.', clip(payload.name, 100)),
+        t('Utworzono konto koła {0}', clip(payload.acronym, 20)),
+        isAdmin
+          ? t('Koło „{0}” zostało zarejestrowane i jest gotowe na nabór członków.', clip(payload.name, 100))
+          : t('Konto koła „{0}” czeka na zatwierdzenie przez administratora. Stronę wizytówkę możesz przygotować już teraz.', clip(payload.name, 100)),
         'circle'
       )
     );
@@ -189,18 +198,103 @@ export async function createCircle(
   }
 }
 
-export async function updateCircleStatusOrRecruitment(
-  circleId: string,
-  updates: Partial<Pick<ScientificCircle, 'status' | 'recruitmentOpen' | 'membersCount' | 'spentPln' | 'annualBudgetPln'>>
-) {
+export async function setCircleStatus(actorId: string, circle: ScientificCircle, status: ScientificCircle['status']) {
+  const path = `circles/${circle.id}`;
+  try {
+    await updateDoc(doc(db, 'circles', circle.id), { status, updatedAt: serverTimestamp() });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+  await afterSave(
+    recordAuditLog(actorId, 'CIRCLE_STATUS_CHANGED', 'circles', `${circle.acronym}: ${circle.status} → ${status}`),
+    ...(circle.status === 'pending' && status === 'active'
+      ? [
+          sendSmartNotification(
+            circle.ownerId,
+            t('Konto koła {0} jest zatwierdzone', circle.acronym),
+            t('Możesz przyjmować członków i opublikować stronę wizytówkę koła.'),
+            'circle'
+          ),
+        ]
+      : [])
+  );
+}
+
+export async function setCircleRecruitment(circle: ScientificCircle, recruitmentOpen: boolean) {
+  const path = `circles/${circle.id}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'circles', circle.id), { recruitmentOpen, updatedAt: serverTimestamp() });
+    // Visitors of the public page see the same answer.
+    if (circle.pageSlug) {
+      batch.update(doc(db, 'circlePages', circle.pageSlug), { recruitmentOpen, updatedAt: serverTimestamp() });
+    }
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+/** Only the circle's owner or an administrator may do this. */
+export async function setCircleManager(circleId: string, uid: string, isManager: boolean) {
   const path = `circles/${circleId}`;
   try {
     await updateDoc(doc(db, 'circles', circleId), {
-      ...updates,
+      managerIds: isManager ? arrayUnion(uid) : arrayRemove(uid),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Public pages of circles ---
+
+/** Null also when the page exists but is not public: the rules do not tell the two apart. */
+export async function getCirclePage(slug: string): Promise<CirclePage | null> {
+  try {
+    const snap = await getDoc(doc(db, 'circlePages', slug));
+    return snap.exists() ? readPage(slug, snap.data()) : null;
+  } catch (err) {
+    if ((err as { code?: string }).code === 'permission-denied') return null;
+    handleFirestoreError(err, OperationType.GET, `circlePages/${slug}`);
+  }
+}
+
+/** Whether another circle already uses this address. */
+export async function isPageAddressTaken(slug: string, circleId: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'circlePages', slug));
+    return snap.exists() && snap.data().circleId !== circleId;
+  } catch (err) {
+    // Somebody else's unpublished page: it exists, but we may not read it.
+    if ((err as { code?: string }).code === 'permission-denied') return true;
+    handleFirestoreError(err, OperationType.GET, `circlePages/${slug}`);
+  }
+}
+
+/** Saves the page and its address together, so a circle never has two pages. */
+export async function saveCirclePage(
+  circle: ScientificCircle,
+  slug: string,
+  content: CirclePageContent,
+  published: boolean
+) {
+  const path = `circlePages/${slug}`;
+  const now = serverTimestamp();
+  const page = { ...content, ...circleFacts(circle), circleId: circle.id, updatedAt: now };
+  try {
+    const batch = writeBatch(db);
+    if (circle.pageSlug === slug) {
+      batch.update(doc(db, 'circlePages', slug), page);
+    } else {
+      batch.set(doc(db, 'circlePages', slug), { ...page, createdAt: now });
+      if (circle.pageSlug) batch.delete(doc(db, 'circlePages', circle.pageSlug));
+    }
+    batch.update(doc(db, 'circles', circle.id), { pageSlug: slug, pagePublished: published, updatedAt: now });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
@@ -911,7 +1005,7 @@ export function grantReminder(): { title: string; body: string } {
 }
 
 // Explicit one-time university starter dataset seeding (<= 8 docs, user-triggered only)
-export async function seedUniversityDemoData(uid: string, displayName: string) {
+export async function seedUniversityDemoData(uid: string, displayName: string, isAdmin = false) {
   const batch = writeBatch(db);
   const now = serverTimestamp();
 
@@ -923,7 +1017,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
     faculty: t('Wydział Elektroniki i Technik Informacyjnych'),
     supervisor: t('dr hab. inż. Anna Kowalczyk, prof. uczelni'),
     description: t('Zespół realizujący projekty z zakresu robotyki autonomicznej, wizji komputerowej i energooszczędnych modeli edge AI w laboratoriach uczelni.'),
-    status: 'active',
+    status: isAdmin ? 'active' : 'pending',
     annualBudgetPln: 65000,
     spentPln: 28400,
     membersCount: 28,
@@ -940,7 +1034,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string) {
     faculty: t('Wydział Biologii i Biotechnologii'),
     supervisor: t('prof. dr hab. Piotr Zieliński'),
     description: t('Interdyscyplinarne badania nad biosensorami diagnostycznymi, sekwencjonowaniem nanoporowym oraz analizą danych genomicznych.'),
-    status: 'active',
+    status: isAdmin ? 'active' : 'pending',
     annualBudgetPln: 48000,
     spentPln: 19250,
     membersCount: 19,

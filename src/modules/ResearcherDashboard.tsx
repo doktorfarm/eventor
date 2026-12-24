@@ -75,7 +75,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
     if (!user) return;
     setSeeding(true);
     try {
-      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || t('Badacz'));
+      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || t('Badacz'), isAdmin);
       await refreshProfile();
       await loadOverview();
     } finally {

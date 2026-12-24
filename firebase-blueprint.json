@@ -65,10 +65,39 @@
         "spentPln": { "type": "number" },
         "membersCount": { "type": "integer" },
         "recruitmentOpen": { "type": "boolean" },
+        "managerIds": { "type": "array", "items": { "type": "string" }, "maxItems": 20 },
+        "pageSlug": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "pagePublished": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "name", "acronym", "faculty", "supervisor", "description", "status", "annualBudgetPln", "spentPln", "membersCount", "recruitmentOpen", "createdAt", "updatedAt"]
+    },
+    "CirclePage": {
+      "title": "CirclePage",
+      "description": "Public page of a scientific circle. The document id is its address.",
+      "type": "object",
+      "properties": {
+        "circleId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 140 },
+        "acronym": { "type": "string", "maxLength": 20 },
+        "faculty": { "type": "string", "maxLength": 120 },
+        "supervisor": { "type": "string", "maxLength": 100 },
+        "recruitmentOpen": { "type": "boolean" },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "about": { "type": "string", "maxLength": 3000 },
+        "tone": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "logo": { "type": "string", "maxLength": 120000 },
+        "cover": { "type": "string", "maxLength": 500000 },
+        "highlights": { "type": "array", "maxItems": 6, "items": { "type": "object" } },
+        "team": { "type": "array", "maxItems": 20, "items": { "type": "object" } },
+        "meeting": { "type": "string", "maxLength": 200 },
+        "contactEmail": { "type": "string", "maxLength": 180 },
+        "links": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circleId", "name", "acronym", "faculty", "supervisor", "recruitmentOpen", "tagline", "about", "tone", "logo", "cover", "highlights", "team", "meeting", "contactEmail", "links", "createdAt", "updatedAt"]
     },
     "CircleApplication": {
       "title": "CircleApplication",
@@ -281,6 +310,10 @@
     "/circles/{circleId}": {
       "schema": { "$ref": "#/entities/ScientificCircle" },
       "description": "Student scientific circles registered at the university."
+    },
+    "/circlePages/{slug}": {
+      "schema": { "$ref": "#/entities/CirclePage" },
+      "description": "Public pages of circles, readable without signing in once published and approved."
     },
     "/circles/{circleId}/applications/{applicationId}": {
       "schema": { "$ref": "#/entities/CircleApplication" },

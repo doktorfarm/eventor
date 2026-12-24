@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Plus, Search, UserPlus, Users } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ExternalLink, Globe, Plus, Search, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   addCircleMember,
@@ -7,9 +7,12 @@ import {
   decideCircleApplication,
   listCircleApplications,
   listCircles,
+  setCircleManager,
+  setCircleRecruitment,
   submitCircleApplication,
-  updateCircleStatusOrRecruitment,
 } from '../lib/firestoreService';
+import { canManageCircle, circlePagePath } from '../lib/circlePage';
+import { CirclePageEditor } from './CirclePageEditor';
 import type { CircleApplication, ScientificCircle } from '../types';
 import { locale, t } from '../lib/i18n';
 
@@ -36,6 +39,8 @@ export const CirclesModule: React.FC = () => {
   const [loadingApps, setLoadingApps] = useState(false);
   const [motivation, setMotivation] = useState('');
   const [skills, setSkills] = useState('');
+  const panelRef = useRef<HTMLElement>(null);
+  const [editedPageId, setEditedPageId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const loadData = async () => {
@@ -43,13 +48,18 @@ export const CirclesModule: React.FC = () => {
     try {
       const items = await listCircles();
       setCircles(items);
+      return items;
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadData();
+    void loadData().then((items) => {
+      // A public page links here with the id of its circle: `#/circles/{id}`.
+      const wanted = items.find((c) => c.id === window.location.hash.split('/')[2]);
+      if (wanted) void openCircleRecruitment(wanted);
+    });
   }, []);
 
   const openCircleRecruitment = async (circle: ScientificCircle) => {
@@ -58,7 +68,7 @@ export const CirclesModule: React.FC = () => {
     if (!user) return;
     setLoadingApps(true);
     try {
-      const canManage = circle.ownerId === user.uid || isAdmin;
+      const canManage = canManageCircle(circle, user.uid, isAdmin);
       const apps = await listCircleApplications(circle.id, user.uid, canManage);
       setApplications(apps);
     } finally {
@@ -71,7 +81,7 @@ export const CirclesModule: React.FC = () => {
     if (!user || !name.trim() || !acronym.trim()) return;
     setSubmitting(true);
     try {
-      await createCircle(user.uid, {
+      const circleId = await createCircle(user.uid, {
         name,
         acronym: acronym.toUpperCase(),
         faculty,
@@ -79,13 +89,15 @@ export const CirclesModule: React.FC = () => {
         description: description.length >= 10 ? description : t('{0} — działalność badawcza i studencka.', name),
         annualBudgetPln: Number(annualBudgetPln) || 0,
         recruitmentOpen: true,
-      });
+      }, isAdmin);
       setName('');
       setAcronym('');
       setSupervisor('');
       setDescription('');
       setShowCreateForm(false);
       await loadData();
+      // The next step of a new account is its page.
+      setEditedPageId(circleId);
     } finally {
       setSubmitting(false);
     }
@@ -122,10 +134,16 @@ export const CirclesModule: React.FC = () => {
   };
 
   const toggleRecruitment = async (circle: ScientificCircle) => {
-    await updateCircleStatusOrRecruitment(circle.id, {
-      recruitmentOpen: !circle.recruitmentOpen,
-    });
-    await loadData();
+    await setCircleRecruitment(circle, !circle.recruitmentOpen);
+    const items = await loadData();
+    setSelectedCircle((open) => items.find((c) => c.id === open?.id) ?? null);
+  };
+
+  const toggleManager = async (app: CircleApplication, isManager: boolean) => {
+    if (!selectedCircle) return;
+    await setCircleManager(selectedCircle.id, app.applicantId, isManager);
+    const items = await loadData();
+    setSelectedCircle((open) => items.find((c) => c.id === open?.id) ?? null);
   };
 
   const filtered = circles.filter((c) => {
@@ -135,9 +153,27 @@ export const CirclesModule: React.FC = () => {
       c.faculty.toLowerCase().includes(search.toLowerCase());
     if (!matchesSearch) return false;
     if (filterMode === 'open') return c.recruitmentOpen;
-    if (filterMode === 'mine') return c.ownerId === user?.uid;
+    if (filterMode === 'mine') return canManageCircle(c, user?.uid, false);
     return true;
   });
+
+  // The panel is below the list, so bring it into view when it opens.
+  const openPanelId = selectedCircle?.id;
+  useEffect(() => {
+    if (openPanelId) panelRef.current?.scrollIntoView({ block: 'center' });
+  }, [openPanelId]);
+
+  const editedCircle = circles.find((c) => c.id === editedPageId);
+  if (editedCircle) {
+    return (
+      <CirclePageEditor
+        key={editedCircle.id}
+        circle={editedCircle}
+        onClose={() => setEditedPageId(null)}
+        onSaved={async () => void (await loadData())}
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -157,7 +193,7 @@ export const CirclesModule: React.FC = () => {
           className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
-          {showCreateForm ? t('Zamknij formularz') : t('Zarejestruj koło naukowe')}
+          {showCreateForm ? t('Zamknij formularz') : t('Załóż konto koła')}
         </button>
       </div>
 
@@ -168,8 +204,13 @@ export const CirclesModule: React.FC = () => {
           className="bg-white dark:bg-card rounded-xl p-6 space-y-5"
         >
           <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-            {t('Nowe koło naukowe')}
+            {t('Nowe konto koła')}
           </h2>
+          {!isAdmin && (
+            <p className="text-sm text-slate-600 dark:text-slate-300 max-w-[70ch]">
+              {t('Konto zakładasz w imieniu koła i zostajesz jego właścicielem. Administrator je zatwierdzi, a w tym czasie możesz przygotować stronę wizytówkę.')}
+            </p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <label className="block space-y-1.5 md:col-span-2">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Pełna nazwa koła')}</span>
@@ -255,7 +296,7 @@ export const CirclesModule: React.FC = () => {
               disabled={submitting}
               className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-full disabled:opacity-60"
             >
-              {submitting ? t('Zapisywanie...') : t('Zapisz koło')}
+              {submitting ? t('Zapisywanie...') : t('Załóż konto')}
             </button>
           </div>
         </form>
@@ -318,7 +359,8 @@ export const CirclesModule: React.FC = () => {
             const pct = circle.annualBudgetPln > 0
               ? Math.min(100, Math.round((circle.spentPln / circle.annualBudgetPln) * 100))
               : 0;
-            const canManage = circle.ownerId === user?.uid || isAdmin;
+            const canManage = canManageCircle(circle, user?.uid, isAdmin);
+            const approved = circle.status === 'active';
 
             return (
               <article
@@ -337,12 +379,14 @@ export const CirclesModule: React.FC = () => {
                     </div>
                     <span
                       className={`text-xs font-medium whitespace-nowrap shrink-0 ${
-                        circle.recruitmentOpen
+                        !approved
+                          ? 'text-amber-700 dark:text-amber-400'
+                          : circle.recruitmentOpen
                           ? 'text-emerald-700 dark:text-emerald-400'
                           : 'text-slate-500 dark:text-slate-300'
                       }`}
                     >
-                      {circle.recruitmentOpen ? t('Nabór otwarty') : t('Nabór zamknięty')}
+                      {!approved ? t('Czeka na zatwierdzenie') : circle.recruitmentOpen ? t('Nabór otwarty') : t('Nabór zamknięty')}
                     </span>
                   </div>
 
@@ -373,7 +417,7 @@ export const CirclesModule: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => void openCircleRecruitment(circle)}
@@ -382,6 +426,29 @@ export const CirclesModule: React.FC = () => {
                       <UserPlus className="w-3.5 h-3.5" />
                       {canManage ? t('Zarządzaj naborem i zgłoszeniami') : t('Aplikuj do koła')}
                     </button>
+
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => setEditedPageId(circle.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full transition-colors whitespace-nowrap"
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        {circle.pageSlug ? t('Edytuj stronę') : t('Utwórz stronę wizytówkę')}
+                      </button>
+                    )}
+
+                    {approved && circle.pageSlug && circle.pagePublished && (
+                      <a
+                        href={circlePagePath(circle.pageSlug)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full transition-colors whitespace-nowrap"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        {t('Strona koła')}
+                      </a>
+                    )}
 
                     {canManage && (
                       <button
@@ -402,7 +469,7 @@ export const CirclesModule: React.FC = () => {
 
       {/* Recruitment Panel */}
       {selectedCircle && (
-        <section className="bg-white dark:bg-card rounded-xl p-6 space-y-6">
+        <section ref={panelRef} className="bg-white dark:bg-card rounded-xl p-6 space-y-6">
           <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-300">{t('Moduł rekrutacji członków')}</p>
@@ -461,10 +528,14 @@ export const CirclesModule: React.FC = () => {
               </label>
               <button
                 type="submit"
-                disabled={submitting || !selectedCircle.recruitmentOpen}
+                disabled={submitting || !selectedCircle.recruitmentOpen || selectedCircle.status !== 'active'}
                 className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-full transition-colors"
               >
-                {selectedCircle.recruitmentOpen ? t('Złóż aplikację') : t('Nabór aktualnie zamknięty')}
+                {selectedCircle.status !== 'active'
+                  ? t('Konto koła czeka na zatwierdzenie')
+                  : selectedCircle.recruitmentOpen
+                    ? t('Złóż aplikację')
+                    : t('Nabór aktualnie zamknięty')}
               </button>
             </form>
 
@@ -483,7 +554,12 @@ export const CirclesModule: React.FC = () => {
                 <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-b border-slate-100 dark:border-slate-800">
                   {applications.map((app) => {
                     const canDecide =
-                      (selectedCircle.ownerId === user?.uid || isAdmin) && app.status === 'pending';
+                      canManageCircle(selectedCircle, user?.uid, isAdmin) && app.status === 'pending';
+                    const isManager = (selectedCircle.managerIds ?? []).includes(app.applicantId);
+                    const canAppoint =
+                      (selectedCircle.ownerId === user?.uid || isAdmin) &&
+                      app.status === 'approved' &&
+                      app.applicantId !== selectedCircle.ownerId;
                     return (
                       <div key={app.id} className="py-3.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -499,7 +575,9 @@ export const CirclesModule: React.FC = () => {
                                   : 'text-amber-700 dark:text-amber-400'
                             }`}
                           >
-                            {app.status === 'approved'
+                            {isManager
+                              ? t('Zarząd koła')
+                              : app.status === 'approved'
                               ? t('Przyjęty')
                               : app.status === 'rejected'
                                 ? t('Odrzucony')
@@ -508,6 +586,15 @@ export const CirclesModule: React.FC = () => {
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-300">{t(app.faculty)} · {app.skills || t('Brak podanych umiejętności')}</p>
                         <p className="text-sm text-slate-700 dark:text-slate-300">{app.motivation}</p>
+                        {canAppoint && (
+                          <button
+                            type="button"
+                            onClick={() => void toggleManager(app, !isManager)}
+                            className="px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full"
+                          >
+                            {isManager ? t('Odbierz dostęp do konta koła') : t('Daj dostęp do konta koła')}
+                          </button>
+                        )}
                         {canDecide && (
                           <div className="flex items-center gap-2 pt-1">
                             <button

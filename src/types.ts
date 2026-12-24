@@ -62,8 +62,39 @@ export interface ScientificCircle {
   spentPln: number;
   membersCount: number;
   recruitmentOpen: boolean;
+  /** Board members who run the account together with the owner. */
+  managerIds?: string[];
+  /** Address of the circle's public page: `/kolo/{pageSlug}`. */
+  pageSlug?: string;
+  pagePublished?: boolean;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export interface CirclePageContent {
+  tagline: string;
+  about: string;
+  /** Accent colour, one of the `tone0`-`tone5` classes. */
+  tone: number;
+  /** Pictures are kept in the document as small `data:` addresses. */
+  logo: string;
+  cover: string;
+  highlights: { title: string; text: string }[];
+  team: { name: string; role: string }[];
+  meeting: string;
+  contactEmail: string;
+  links: { website: string; facebook: string; instagram: string; linkedin: string };
+}
+
+/** `/circlePages/{slug}`: readable without signing in once published and approved. */
+export interface CirclePage extends CirclePageContent {
+  slug: string;
+  circleId: string;
+  name: string;
+  acronym: string;
+  faculty: string;
+  supervisor: string;
+  recruitmentOpen: boolean;
 }
 
 export interface CircleApplication {

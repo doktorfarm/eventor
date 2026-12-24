@@ -91,7 +91,7 @@ service cloud.firestore {
 
     function isValidScientificCircle(data) {
       return data.keys().hasAll(['ownerId', 'name', 'acronym', 'faculty', 'supervisor', 'description', 'status', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['ownerId', 'name', 'acronym', 'faculty', 'supervisor', 'description', 'status', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'acronym', 'faculty', 'supervisor', 'description', 'status', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'managerIds', 'pageSlug', 'pagePublished', 'createdAt', 'updatedAt']) &&
         isValidId(data.ownerId) &&
         isStringBetween(data.name, 3, 140) &&
         isStringBetween(data.acronym, 2, 20) &&
@@ -103,8 +103,61 @@ service cloud.firestore {
         isNumberRange(data.spentPln, 0, 10000000) &&
         data.membersCount is int && data.membersCount >= 1 && data.membersCount <= 5000 &&
         data.recruitmentOpen is bool &&
+        (!('managerIds' in data) || (data.managerIds is list && data.managerIds.size() <= 20)) &&
+        (!('pageSlug' in data) || isValidSlug(data.pageSlug)) &&
+        (!('pagePublished' in data) || data.pagePublished is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidSlug(slug) {
+      return isStringBetween(slug, 3, 60) && slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+    }
+
+    function isValidPicture(val, maxLen) {
+      return val is string && val.size() <= maxLen &&
+        (val == '' || val.matches('^data:image/(png|jpeg|webp);base64,.*'));
+    }
+
+    function isValidCirclePage(data) {
+      return data.keys().hasAll(['circleId', 'name', 'acronym', 'faculty', 'supervisor', 'recruitmentOpen', 'tagline', 'about', 'tone', 'logo', 'cover', 'highlights', 'team', 'meeting', 'contactEmail', 'links', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['circleId', 'name', 'acronym', 'faculty', 'supervisor', 'recruitmentOpen', 'tagline', 'about', 'tone', 'logo', 'cover', 'highlights', 'team', 'meeting', 'contactEmail', 'links', 'createdAt', 'updatedAt']) &&
+        isValidId(data.circleId) &&
+        isStringBetween(data.name, 3, 140) &&
+        isStringBetween(data.acronym, 2, 20) &&
+        isStringBetween(data.faculty, 2, 120) &&
+        isStringBetween(data.supervisor, 2, 100) &&
+        data.recruitmentOpen is bool &&
+        isStringBetween(data.tagline, 0, 160) &&
+        isStringBetween(data.about, 0, 3000) &&
+        data.tone is int && data.tone >= 0 && data.tone <= 5 &&
+        isValidPicture(data.logo, 120000) &&
+        isValidPicture(data.cover, 500000) &&
+        data.highlights is list && data.highlights.size() <= 6 &&
+        data.team is list && data.team.size() <= 20 &&
+        isStringBetween(data.meeting, 0, 200) &&
+        isStringBetween(data.contactEmail, 0, 180) &&
+        data.links is map && data.links.keys().hasOnly(['website', 'facebook', 'instagram', 'linkedin']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Circle Accounts: the owner and the board members they chose ---
+    function circle(circleId) {
+      return get(/databases/$(database)/documents/circles/$(circleId)).data;
+    }
+
+    function circleAfter(circleId) {
+      return getAfter(/databases/$(database)/documents/circles/$(circleId)).data;
+    }
+
+    function runsCircle(data) {
+      return isSignedIn() && (data.ownerId == request.auth.uid || request.auth.uid in data.get('managerIds', []));
+    }
+
+    function canEditCirclePage(circleId) {
+      return isVerified() && (isAdmin() ||
+        (runsCircle(circle(circleId)) && circle(circleId).status != 'archived'));
     }
 
     function isValidCircleApplication(data) {
@@ -324,28 +377,37 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.status in ['active', 'pending'] || resource.data.ownerId == request.auth.uid || isAdmin());
       allow create: if isValidId(circleId) && isVerified() && isValidScientificCircle(incoming()) &&
         incoming().ownerId == request.auth.uid &&
+        (incoming().status == 'pending' || isAdmin()) &&
+        !incoming().keys().hasAny(['managerIds', 'pageSlug', 'pagePublished']) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(circleId) && isVerified() && isValidScientificCircle(incoming()) &&
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time && (
+        incoming().updatedAt == request.time &&
+        // The address must lead to a page of this very circle.
+        (!incoming().diff(existing()).affectedKeys().hasAny(['pageSlug']) ||
+          ('pageSlug' in incoming() &&
+            getAfter(/databases/$(database)/documents/circlePages/$(incoming().pageSlug)).data.circleId == circleId)) && (
           isAdmin() ||
           (existing().ownerId == request.auth.uid &&
             existing().status != 'archived' &&
             incoming().status == existing().status &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'acronym', 'faculty', 'supervisor', 'description', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'updatedAt']))
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'acronym', 'faculty', 'supervisor', 'description', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'managerIds', 'pageSlug', 'pagePublished', 'updatedAt'])) ||
+          (runsCircle(existing()) &&
+            existing().status != 'archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['description', 'membersCount', 'recruitmentOpen', 'pageSlug', 'pagePublished', 'updatedAt']))
         );
       allow delete: if isValidId(circleId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
 
       match /applications/{applicationId} {
         allow get: if isValidId(circleId) && isValidId(applicationId) && isSignedIn() &&
           (existing().applicantId == request.auth.uid ||
-           get(/databases/$(database)/documents/circles/$(circleId)).data.ownerId == request.auth.uid ||
+           runsCircle(circle(circleId)) ||
            isAdmin());
         allow list: if isValidId(circleId) && isSignedIn() &&
           (resource.data.applicantId == request.auth.uid ||
-           get(/databases/$(database)/documents/circles/$(circleId)).data.ownerId == request.auth.uid ||
+           runsCircle(circle(circleId)) ||
            isAdmin());
         allow create: if isValidId(circleId) && isValidId(applicationId) && isVerified() &&
           isValidCircleApplication(incoming()) &&
@@ -354,7 +416,8 @@ service cloud.firestore {
           incoming().status == 'pending' &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          exists(/databases/$(database)/documents/circles/$(circleId));
+          circle(circleId).status == 'active' &&
+          circle(circleId).recruitmentOpen == true;
         allow update: if isValidId(circleId) && isValidId(applicationId) && isVerified() &&
           isValidCircleApplication(incoming()) &&
           incoming().circleId == existing().circleId &&
@@ -363,13 +426,37 @@ service cloud.firestore {
           incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/circles/$(circleId)) && (
             isAdmin() ||
-            (get(/databases/$(database)/documents/circles/$(circleId)).data.ownerId == request.auth.uid &&
+            (runsCircle(circle(circleId)) &&
               existing().status == 'pending' &&
               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
           );
         allow delete: if isValidId(circleId) && isValidId(applicationId) &&
           (isAdmin() || (isVerified() && existing().applicantId == request.auth.uid));
       }
+    }
+
+    // 3b. Public Circle Pages (document id = address). The only data readable without
+    // signing in, and only while the circle is approved and has published the page.
+    match /circlePages/{slug} {
+      allow get: if (resource == null && isSignedIn()) ||
+        (resource != null && (
+          canEditCirclePage(existing().circleId) ||
+          (circle(existing().circleId).status == 'active' &&
+            circle(existing().circleId).get('pagePublished', false) == true &&
+            circle(existing().circleId).get('pageSlug', '') == slug)
+        ));
+      allow list: if false;
+      allow create: if isValidSlug(slug) && isValidCirclePage(incoming()) &&
+        canEditCirclePage(incoming().circleId) &&
+        circleAfter(incoming().circleId).get('pageSlug', '') == slug &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidCirclePage(incoming()) &&
+        incoming().circleId == existing().circleId &&
+        canEditCirclePage(existing().circleId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() || canEditCirclePage(existing().circleId);
     }
 
     // 4. Research Projects & Budget Expenses
