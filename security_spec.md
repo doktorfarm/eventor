@@ -1,0 +1,24 @@
+# Security Specification & Payload-First Threat Model (AkademiaOS)
+
+## 1. Data Invariants
+1. **PII Isolation (RODO)**: Personal identifiers (`email`, `studentIndexNumber`, `universitySystemId`, RODO consent flags) are stored exclusively in `/users/{userId}/private/{docId}` and are readable/writable ONLY by `isOwner(userId)` or `isAdmin()`.
+2. **No Self-Assigned Admin Privileges**: Users creating `/users/{userId}` can only assign `role` in `['student', 'researcher']` (never `'admin'`), and cannot mutate `role` to `'admin'` on update. Admin status is resolved solely from `/admins/{uid}` or verified bootstrap email.
+3. **Master Gate Relational Sync**:
+   - `/circles/{circleId}/applications/{applicationId}` requires `/circles/{circleId}` to exist.
+   - `/projects/{projectId}/expenses/{expenseId}` requires `/projects/{projectId}` to exist and caller to be the project owner or an admin.
+4. **Terminal State Locking**: Once a `DeaneryReport` reaches `status == 'approved'`, a `ResearchProject` reaches `status == 'completed'`, or a `ResourceReservation` reaches `status == 'cancelled'`, non-admin users cannot modify it.
+5. **Temporal Integrity & Immutability**: `createdAt` and `updatedAt` must equal `request.time` on create; `createdAt` and `ownerId`/`userId` are immutable on update.
+
+## 2. The "Dirty Dozen" Adversarial Payloads (Must All Return PERMISSION_DENIED)
+1. **Privilege Escalation**: Create `/users/u1` with `{ role: "admin", ... }`.
+2. **PII Snooping**: User `u2` reads `/users/u1/private/pii`.
+3. **Ghost / Shadow Field Injection**: Create `/circles/c1` including undeclared field `isVerifiedByRector: true`.
+4. **Email Spoofing**: Unverified token (`email_verified: false`) matching admin email attempts to read `/auditLogs`.
+5. **ID Poisoning**: Write to `/projects/<200-char-invalid-id!@#>` violating `isValidId`.
+6. **Orphaned Expense**: Create `/projects/nonexistent/expenses/e1`.
+7. **Identity Spoofing**: User `u2` creates `/reservations/r1` with `ownerId: "u1"`.
+8. **Timestamp Backdating**: Create `/publications/p1` with client-supplied `createdAt != request.time`.
+9. **Terminal State Bypass**: Owner updates `/reports/rep1` after `status == "approved"`.
+10. **Value Poisoning on Update**: Update `/projects/p1` setting `totalBudget: "unlimited"` or `summary` > 1200 chars.
+11. **Cross-User Notification Read**: User `u2` lists `/notifications` where `userId == "u1"`.
+12. **Audit Log Tampering**: Non-admin user attempts `update` or `delete` on `/auditLogs/log1`.

@@ -1,0 +1,932 @@
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from './firebase';
+import type {
+  AuditLog,
+  CircleApplication,
+  DeaneryReport,
+  PodcastEpisode,
+  PodcastSubscription,
+  PresentationDeck,
+  ProjectExpense,
+  Publication,
+  PushNotification,
+  ResearchProject,
+  ResourceReservation,
+  ScientificCircle,
+  UserPrivatePII,
+  UserProfile,
+} from '../types';
+
+function clip(value: string, maxLen: number): string {
+  return (value || '').trim().slice(0, maxLen);
+}
+
+export async function recordAuditLog(
+  actorId: string,
+  action: string,
+  resourceType: string,
+  details: string
+) {
+  const path = 'auditLogs';
+  try {
+    await addDoc(collection(db, path), {
+      actorId,
+      action: clip(action, 100),
+      resourceType: clip(resourceType, 80),
+      details: clip(details, 400),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function sendSmartNotification(
+  userId: string,
+  title: string,
+  body: string,
+  category: PushNotification['category'],
+  priority: PushNotification['priority'] = 'normal'
+) {
+  const path = 'notifications';
+  try {
+    await addDoc(collection(db, path), {
+      userId,
+      title: clip(title, 140),
+      body: clip(body, 500),
+      category,
+      priority,
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      new Notification(title, {
+        body,
+        icon: '/pwa-192x192.png',
+        tag: `akademia-${category}`,
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function awardUserXP(uid: string, deltaXp: number) {
+  const path = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return;
+    const data = snap.data() as UserProfile;
+    const nextXp = Math.min(1000000, Math.max(0, (data.xp || 0) + deltaXp));
+    const nextLevel = Math.min(100, Math.max(1, Math.floor(nextXp / 250) + 1));
+    const badgesCount = Math.min(
+      6,
+      [100, 250, 400, 600, 800, 1200].filter((threshold) => nextXp >= threshold).length
+    );
+    await updateDoc(doc(db, 'users', uid), {
+      xp: nextXp,
+      level: nextLevel,
+      badgesCount,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Scientific Circles ---
+export async function listCircles(): Promise<ScientificCircle[]> {
+  const path = 'circles';
+  try {
+    const q = query(
+      collection(db, path),
+      where('status', 'in', ['active', 'pending']),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ScientificCircle, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createCircle(
+  ownerId: string,
+  payload: {
+    name: string;
+    acronym: string;
+    faculty: string;
+    supervisor: string;
+    description: string;
+    annualBudgetPln: number;
+    recruitmentOpen: boolean;
+  }
+) {
+  const path = 'circles';
+  try {
+    const docRef = await addDoc(collection(db, path), {
+      ownerId,
+      name: clip(payload.name, 140),
+      acronym: clip(payload.acronym, 20),
+      faculty: clip(payload.faculty, 120),
+      supervisor: clip(payload.supervisor, 100),
+      description: clip(payload.description, 1000),
+      status: 'active',
+      annualBudgetPln: Math.max(0, Number(payload.annualBudgetPln) || 0),
+      spentPln: 0,
+      membersCount: 1,
+      recruitmentOpen: Boolean(payload.recruitmentOpen),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 60);
+    await sendSmartNotification(
+      ownerId,
+      `Utworzono koło naukowe ${clip(payload.acronym, 20)}`,
+      `Koło „${clip(payload.name, 100)}” zostało zarejestrowane i jest gotowe na nabór członków.`,
+      'circle'
+    );
+    return docRef.id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateCircleStatusOrRecruitment(
+  circleId: string,
+  updates: Partial<Pick<ScientificCircle, 'status' | 'recruitmentOpen' | 'membersCount' | 'spentPln' | 'annualBudgetPln'>>
+) {
+  const path = `circles/${circleId}`;
+  try {
+    await updateDoc(doc(db, 'circles', circleId), {
+      ...updates,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function submitCircleApplication(
+  circleId: string,
+  applicantId: string,
+  payload: { applicantName: string; faculty: string; motivation: string; skills: string }
+) {
+  const path = `circles/${circleId}/applications`;
+  try {
+    await addDoc(collection(db, 'circles', circleId, 'applications'), {
+      circleId,
+      applicantId,
+      applicantName: clip(payload.applicantName, 100),
+      faculty: clip(payload.faculty, 120),
+      motivation: clip(payload.motivation, 800),
+      skills: clip(payload.skills, 300),
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(applicantId, 30);
+    await sendSmartNotification(
+      applicantId,
+      'Wysłano zgłoszenie rekrutacyjne',
+      'Twoje zgłoszenie do koła naukowego oczekuje na akceptację opiekuna.',
+      'circle'
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function listCircleApplications(
+  circleId: string,
+  uid: string,
+  isCircleOwnerOrAdmin: boolean
+): Promise<CircleApplication[]> {
+  const path = `circles/${circleId}/applications`;
+  try {
+    const q = isCircleOwnerOrAdmin
+      ? query(collection(db, 'circles', circleId, 'applications'), limit(50))
+      : query(
+          collection(db, 'circles', circleId, 'applications'),
+          where('applicantId', '==', uid),
+          limit(20)
+        );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CircleApplication, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function decideCircleApplication(
+  circleId: string,
+  applicationId: string,
+  status: 'approved' | 'rejected'
+) {
+  const path = `circles/${circleId}/applications/${applicationId}`;
+  try {
+    await updateDoc(doc(db, 'circles', circleId, 'applications', applicationId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Research Projects & Budget Settlements ---
+export async function listProjects(uid: string, isAdmin: boolean): Promise<ResearchProject[]> {
+  const path = 'projects';
+  try {
+    const q = isAdmin
+      ? query(collection(db, path), limit(60))
+      : query(collection(db, path), where('ownerId', '==', uid), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResearchProject, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createProject(
+  ownerId: string,
+  payload: {
+    title: string;
+    circleId?: string;
+    grantProgram: string;
+    fundingSource: string;
+    currency: 'PLN' | 'EUR';
+    totalBudget: number;
+    startDate: string;
+    endDate: string;
+    summary: string;
+  }
+) {
+  const path = 'projects';
+  try {
+    const ref = await addDoc(collection(db, path), {
+      ownerId,
+      circleId: clip(payload.circleId || '', 128),
+      title: clip(payload.title, 180),
+      grantProgram: clip(payload.grantProgram, 120),
+      fundingSource: clip(payload.fundingSource, 120),
+      currency: payload.currency,
+      totalBudget: Math.max(0, Number(payload.totalBudget) || 0),
+      spentBudget: 0,
+      status: 'active',
+      startDate: clip(payload.startDate, 20),
+      endDate: clip(payload.endDate, 20),
+      summary: clip(payload.summary, 1200),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 80);
+    await sendSmartNotification(
+      ownerId,
+      'Nowy projekt badawczy uruchomiony',
+      `Projekt „${clip(payload.title, 100)}” (${payload.grantProgram}) został dodany do ewidencji budżetowej.`,
+      'budget'
+    );
+    return ref.id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function listProjectExpenses(projectId: string, uid: string, isAdmin: boolean): Promise<ProjectExpense[]> {
+  const path = `projects/${projectId}/expenses`;
+  try {
+    const q = isAdmin
+      ? query(collection(db, 'projects', projectId, 'expenses'), limit(50))
+      : query(
+          collection(db, 'projects', projectId, 'expenses'),
+          where('ownerId', '==', uid),
+          limit(50)
+        );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ProjectExpense, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function addProjectExpense(
+  projectId: string,
+  ownerId: string,
+  currentSpent: number,
+  payload: {
+    category: ProjectExpense['category'];
+    title: string;
+    invoiceNumber: string;
+    amount: number;
+  }
+) {
+  const path = `projects/${projectId}/expenses`;
+  try {
+    const amountNum = Math.max(0.01, Number(payload.amount) || 0.01);
+    await addDoc(collection(db, 'projects', projectId, 'expenses'), {
+      projectId,
+      ownerId,
+      category: payload.category,
+      title: clip(payload.title, 160),
+      invoiceNumber: clip(payload.invoiceNumber, 60),
+      amount: amountNum,
+      status: 'submitted',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await updateDoc(doc(db, 'projects', projectId), {
+      spentBudget: Number((currentSpent + amountNum).toFixed(2)),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 25);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function updateExpenseStatus(
+  projectId: string,
+  expenseId: string,
+  status: ProjectExpense['status']
+) {
+  const path = `projects/${projectId}/expenses/${expenseId}`;
+  try {
+    await updateDoc(doc(db, 'projects', projectId, 'expenses', expenseId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Room & Equipment Reservations ---
+export async function listReservations(): Promise<ResourceReservation[]> {
+  const path = 'reservations';
+  try {
+    const q = query(
+      collection(db, path),
+      where('status', 'in', ['pending', 'confirmed']),
+      limit(60)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceReservation, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createReservation(
+  ownerId: string,
+  payload: {
+    resourceType: 'room' | 'equipment';
+    resourceName: string;
+    location: string;
+    requesterName: string;
+    circleName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    purpose: string;
+  }
+) {
+  const path = 'reservations';
+  try {
+    await addDoc(collection(db, path), {
+      ownerId,
+      resourceType: payload.resourceType,
+      resourceName: clip(payload.resourceName, 140),
+      location: clip(payload.location, 140),
+      requesterName: clip(payload.requesterName, 100),
+      circleName: clip(payload.circleName, 140),
+      date: clip(payload.date, 20),
+      startTime: clip(payload.startTime, 10),
+      endTime: clip(payload.endTime, 10),
+      purpose: clip(payload.purpose, 400),
+      status: 'confirmed',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 20);
+    await sendSmartNotification(
+      ownerId,
+      `Potwierdzono rezerwację: ${clip(payload.resourceName, 80)}`,
+      `Termin: ${payload.date}, godz. ${payload.startTime}–${payload.endTime}.`,
+      'reservation'
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function cancelReservation(reservationId: string) {
+  const path = `reservations/${reservationId}`;
+  try {
+    await updateDoc(doc(db, 'reservations', reservationId), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Research & Publications ---
+export async function listPublications(uid: string): Promise<Publication[]> {
+  const path = 'publications';
+  try {
+    const [mineSnap, pubSnap] = await Promise.all([
+      getDocs(query(collection(db, path), where('ownerId', '==', uid), limit(40))),
+      getDocs(query(collection(db, path), where('status', '==', 'published'), limit(40))),
+    ]);
+    const map = new Map<string, Publication>();
+    for (const d of [...mineSnap.docs, ...pubSnap.docs]) {
+      map.set(d.id, { id: d.id, ...(d.data() as Omit<Publication, 'id'>) });
+    }
+    return Array.from(map.values());
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createPublication(
+  ownerId: string,
+  payload: {
+    title: string;
+    authors: string;
+    journal: string;
+    year: number;
+    doi?: string;
+    type: Publication['type'];
+    status: Publication['status'];
+    abstractText: string;
+    openAccess: boolean;
+  }
+) {
+  const path = 'publications';
+  try {
+    await addDoc(collection(db, path), {
+      ownerId,
+      title: clip(payload.title, 240),
+      authors: clip(payload.authors, 300),
+      journal: clip(payload.journal, 160),
+      year: Math.min(2100, Math.max(1950, Number(payload.year) || 2026)),
+      doi: clip(payload.doi || '', 100),
+      type: payload.type,
+      status: payload.status,
+      abstractText: clip(payload.abstractText, 2500),
+      openAccess: Boolean(payload.openAccess),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 70);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+// --- AI Podcasts & Subscriptions ---
+export async function listPodcasts(): Promise<PodcastEpisode[]> {
+  const path = 'podcasts';
+  try {
+    const q = query(
+      collection(db, path),
+      where('status', 'in', ['planned', 'scripted', 'published']),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PodcastEpisode, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createPodcastEpisode(
+  ownerId: string,
+  payload: {
+    title: string;
+    hostName: string;
+    guestName: string;
+    category: string;
+    sourceArticleTitle: string;
+    scriptText: string;
+    scheduledDate: string;
+    status: PodcastEpisode['status'];
+    durationMinutes: number;
+  }
+) {
+  const path = 'podcasts';
+  try {
+    const ref = await addDoc(collection(db, path), {
+      ownerId,
+      title: clip(payload.title, 180),
+      hostName: clip(payload.hostName, 100),
+      guestName: clip(payload.guestName, 100),
+      category: clip(payload.category, 80),
+      sourceArticleTitle: clip(payload.sourceArticleTitle, 240),
+      scriptText: clip(payload.scriptText, 8000),
+      scheduledDate: clip(payload.scheduledDate, 30),
+      status: payload.status,
+      playsCount: 0,
+      durationMinutes: Math.max(1, Math.min(300, Math.round(payload.durationMinutes || 8))),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 65);
+    await sendSmartNotification(
+      ownerId,
+      'Zapisano odcinek podcastu naukowego',
+      `Odcinek „${clip(payload.title, 90)}” został dodany do Studia Podcastów AI.`,
+      'podcast'
+    );
+    return ref.id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function incrementPodcastPlays(podcastId: string, currentPlays: number) {
+  const path = `podcasts/${podcastId}`;
+  try {
+    await updateDoc(doc(db, 'podcasts', podcastId), {
+      playsCount: currentPlays + 1,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function listSubscriptions(uid: string): Promise<PodcastSubscription[]> {
+  const path = 'subscriptions';
+  try {
+    const q = query(collection(db, path), where('userId', '==', uid), limit(30));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PodcastSubscription, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function togglePodcastSubscription(
+  uid: string,
+  channelId: string,
+  channelName: string,
+  existing?: PodcastSubscription
+) {
+  const docId = `${uid}_${channelId}`;
+  const path = `subscriptions/${docId}`;
+  try {
+    if (existing) {
+      await updateDoc(doc(db, 'subscriptions', existing.id), {
+        active: !existing.active,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'subscriptions', docId), {
+        userId: uid,
+        channelId,
+        channelName: clip(channelName, 140),
+        active: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+// --- Presentations ---
+export async function listPresentations(uid: string, isAdmin: boolean): Promise<PresentationDeck[]> {
+  const path = 'presentations';
+  try {
+    const q = isAdmin
+      ? query(collection(db, path), limit(40))
+      : query(collection(db, path), where('ownerId', '==', uid), limit(40));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PresentationDeck, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createPresentation(
+  ownerId: string,
+  payload: {
+    title: string;
+    researchTopic: string;
+    targetAudience: string;
+    slidesCount: number;
+    slidesContent: string;
+    coachFeedback: string;
+    rehearsalMinutes: number;
+  }
+) {
+  const path = 'presentations';
+  try {
+    await addDoc(collection(db, path), {
+      ownerId,
+      title: clip(payload.title, 180),
+      researchTopic: clip(payload.researchTopic, 240),
+      targetAudience: clip(payload.targetAudience, 120),
+      slidesCount: Math.max(1, Math.min(100, payload.slidesCount)),
+      slidesContent: clip(payload.slidesContent, 8000),
+      coachFeedback: clip(payload.coachFeedback, 2000),
+      rehearsalMinutes: Math.max(0, Math.min(600, payload.rehearsalMinutes)),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 55);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+// --- Deanery Reports ---
+export async function listDeaneryReports(uid: string, isAdmin: boolean): Promise<DeaneryReport[]> {
+  const path = 'reports';
+  try {
+    const q = isAdmin
+      ? query(collection(db, path), limit(50))
+      : query(collection(db, path), where('ownerId', '==', uid), limit(40));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<DeaneryReport, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function createDeaneryReport(
+  ownerId: string,
+  payload: {
+    title: string;
+    circleName: string;
+    academicYear: string;
+    summaryText: string;
+    status: 'draft' | 'submitted';
+  }
+) {
+  const path = 'reports';
+  try {
+    await addDoc(collection(db, path), {
+      ownerId,
+      title: clip(payload.title, 180),
+      circleName: clip(payload.circleName, 140),
+      academicYear: clip(payload.academicYear, 20),
+      summaryText: clip(payload.summaryText, 8000),
+      status: payload.status,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await awardUserXP(ownerId, 50);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function approveDeaneryReport(reportId: string) {
+  const path = `reports/${reportId}`;
+  try {
+    await updateDoc(doc(db, 'reports', reportId), {
+      status: 'approved',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// --- Users, Gamification & RODO ---
+export async function listLeaderboardUsers(): Promise<UserProfile[]> {
+  const path = 'users';
+  try {
+    const q = query(
+      collection(db, path),
+      where('role', 'in', ['student', 'researcher', 'admin']),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<UserProfile, 'id'>) }))
+      .sort((a, b) => (b.xp || 0) - (a.xp || 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function updateUserRoleByAdmin(uid: string, role: UserProfile['role']) {
+  const path = `users/${uid}`;
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      role,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function listAuditLogs(uid: string, isAdmin: boolean): Promise<AuditLog[]> {
+  const path = 'auditLogs';
+  try {
+    const q = isAdmin
+      ? query(collection(db, path), limit(50))
+      : query(collection(db, path), where('actorId', '==', uid), limit(30));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLog, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+export async function updatePrivateRodoAndSSO(
+  uid: string,
+  updates: Partial<Omit<UserPrivatePII, 'uid' | 'createdAt' | 'updatedAt'>>
+) {
+  const path = `users/${uid}/private/pii`;
+  try {
+    await updateDoc(doc(db, 'users', uid, 'private', 'pii'), {
+      ...updates,
+      updatedAt: serverTimestamp(),
+    });
+    await recordAuditLog(uid, 'RODO_PREFERENCES_UPDATED', 'users/private/pii', 'Zaktualizowano zgody RODO lub powiązanie z systemem uczelnianym.');
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function anonymizeAndEraseUserData(uid: string) {
+  const path = `users/${uid}`;
+  try {
+    await recordAuditLog(uid, 'RODO_ERASURE_REQUEST', 'users', 'Użytkownik zażądał usunięcia danych osobowych (Art. 17 RODO).');
+    await deleteDoc(doc(db, 'users', uid, 'private', 'pii'));
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+// Explicit one-time university starter dataset seeding (<= 8 docs, user-triggered only)
+export async function seedUniversityDemoData(uid: string, displayName: string) {
+  const batch = writeBatch(db);
+  const now = serverTimestamp();
+
+  const c1 = doc(collection(db, 'circles'));
+  batch.set(c1, {
+    ownerId: uid,
+    name: 'Koło Naukowe Sztucznej Inteligencji i Robotyki',
+    acronym: 'KNSIR',
+    faculty: 'Wydział Elektroniki i Technik Informacyjnych',
+    supervisor: 'dr hab. inż. Anna Kowalczyk, prof. uczelni',
+    description: 'Zespół realizujący projekty z zakresu robotyki autonomicznej, wizji komputerowej i energooszczędnych modeli edge AI w laboratoriach uczelni.',
+    status: 'active',
+    annualBudgetPln: 65000,
+    spentPln: 28400,
+    membersCount: 28,
+    recruitmentOpen: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const c2 = doc(collection(db, 'circles'));
+  batch.set(c2, {
+    ownerId: uid,
+    name: 'Studenckie Koło Biotechnologii i Bioinformatyki',
+    acronym: 'SKBiB',
+    faculty: 'Wydział Biologii i Biotechnologii',
+    supervisor: 'prof. dr hab. Piotr Zieliński',
+    description: 'Interdyscyplinarne badania nad biosensorami diagnostycznymi, sekwencjonowaniem nanoporowym oraz analizą danych genomicznych.',
+    status: 'active',
+    annualBudgetPln: 48000,
+    spentPln: 19250,
+    membersCount: 19,
+    recruitmentOpen: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const p1 = doc(collection(db, 'projects'));
+  batch.set(p1, {
+    ownerId: uid,
+    circleId: c1.id,
+    title: 'Autonomiczna inspekcja termowizyjna infrastruktury fotowoltaicznej',
+    grantProgram: 'MNiSW — SKN Tworzą Innowacje',
+    fundingSource: 'Ministerstwo Nauki i Szkolnictwa Wyższego',
+    currency: 'PLN',
+    totalBudget: 68500,
+    spentBudget: 31200,
+    status: 'active',
+    startDate: '2026-01-15',
+    endDate: '2026-12-30',
+    summary: 'Opracowanie lekkiego bezzałogowego systemu z detekcją anomalii termicznych w czasie rzeczywistym na układach klasy embedded.',
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const p2 = doc(collection(db, 'projects'));
+  batch.set(p2, {
+    ownerId: uid,
+    circleId: c2.id,
+    title: 'Algorytmy uczenia maszynowego w predykcji biomarkerów zapalnych',
+    grantProgram: 'NCN PRELUDIUM 25',
+    fundingSource: 'Narodowe Centrum Nauki',
+    currency: 'PLN',
+    totalBudget: 195000,
+    spentBudget: 64800,
+    status: 'active',
+    startDate: '2026-03-01',
+    endDate: '2028-02-28',
+    summary: 'Walidacja wielomodalnych modeli statystycznych na otwartych kohortach klinicznych z zachowaniem prywatności różnicowej.',
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const r1 = doc(collection(db, 'reservations'));
+  batch.set(r1, {
+    ownerId: uid,
+    resourceType: 'room',
+    resourceName: 'Laboratorium Robotyki i Fotoniki (L-108)',
+    location: 'Pawilon Laboratoryjny, I p.',
+    requesterName: clip(displayName, 100),
+    circleName: 'KNSIR',
+    date: '2026-12-28',
+    startTime: '14:00',
+    endTime: '17:00',
+    purpose: 'Kalibracja kamery termowizyjnej i testy napędu prototypu.',
+    status: 'confirmed',
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const pub1 = doc(collection(db, 'publications'));
+  batch.set(pub1, {
+    ownerId: uid,
+    title: 'Quantized Vision Transformers for Real-Time Photovoltaic Fault Localization',
+    authors: `${clip(displayName, 80)}, A. Kowalczyk, M. Nowak`,
+    journal: 'IEEE Access (Open Access)',
+    year: 2026,
+    doi: '10.1109/ACCESS.2026.3410982',
+    type: 'article',
+    status: 'published',
+    abstractText: 'We present a 4-bit quantized vision architecture running at 42 FPS on edge modules for aerial photovoltaic micro-crack and hotspot detection with 96.4% precision.',
+    openAccess: true,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const pod1 = doc(collection(db, 'podcasts'));
+  batch.set(pod1, {
+    ownerId: uid,
+    title: 'Jak zdobyć pierwszy grant NCN PRELUDIUM jeszcze przed doktoratem?',
+    hostName: clip(displayName, 80),
+    guestName: 'dr hab. Anna Kowalczyk',
+    category: 'Granty i Kariera',
+    sourceArticleTitle: 'Przewodnik oceny wniosków w panelach ST i NZ 2026',
+    scriptText: 'Prowadzący: Witamy w podcaście AkademiaOS. Dziś rozmawiamy o tym, jak młodzi badacze mogą skutecznie zaplanować pierwszy wniosek PRELUDIUM.\nGość: Kluczem jest jasno postawiona hipoteza badawcza i realistyczny plan zarządzania ryzykiem już w opisie skróconym.',
+    scheduledDate: '2026-12-29',
+    status: 'published',
+    playsCount: 142,
+    durationMinutes: 14,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const n1 = doc(collection(db, 'notifications'));
+  batch.set(n1, {
+    userId: uid,
+    title: 'Zbliża się nabór NCN OPUS & PRELUDIUM',
+    body: 'Sprawdź wyszukiwarkę grantów i skorzystaj z doradcy AI, aby zweryfikować opis skrócony wniosku.',
+    category: 'grant',
+    priority: 'high',
+    read: false,
+    createdAt: now,
+  });
+
+  try {
+    await batch.commit();
+    await awardUserXP(uid, 150);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'batch-seed');
+  }
+}

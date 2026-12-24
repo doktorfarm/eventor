@@ -1,0 +1,450 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Award,
+  Bell,
+  BookMarked,
+  BookOpen,
+  Calendar,
+  FileText,
+  GraduationCap,
+  Languages,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Mic,
+  Moon,
+  Presentation,
+  Receipt,
+  Search,
+  ShieldCheck,
+  ShieldEllipsis,
+  Sun,
+  Users,
+  X,
+} from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { LoginView } from './components/LoginView';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { sendSmartNotification } from './lib/firestoreService';
+import { AdminDashboard } from './modules/AdminDashboard';
+import { AnalyticsGamificationModule } from './modules/AnalyticsGamificationModule';
+import { CirclesModule } from './modules/CirclesModule';
+import { DeaneryReportsModule } from './modules/DeaneryReportsModule';
+import { GrantsExplorerModule } from './modules/GrantsExplorerModule';
+import { LanguagesAndGrantKBModule } from './modules/LanguagesAndGrantKBModule';
+import { PodcastStudioModule } from './modules/PodcastStudioModule';
+import { PresentationsModule } from './modules/PresentationsModule';
+import { ProjectsBudgetsModule } from './modules/ProjectsBudgetsModule';
+import { ResearcherDashboard } from './modules/ResearcherDashboard';
+import { ResearchPublicationsModule } from './modules/ResearchPublicationsModule';
+import { ReservationsModule } from './modules/ReservationsModule';
+import { RodoCenterModule } from './modules/RodoCenterModule';
+import { TranscriptionTranslateModule } from './modules/TranscriptionTranslateModule';
+import type { ModuleId } from './types';
+
+interface NavGroup {
+  label: string;
+  items: { id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }>; adminOnly?: boolean }[];
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Pulpity',
+    items: [
+      { id: 'researcher-dashboard', label: 'Pulpit Naukowca', icon: LayoutDashboard },
+      { id: 'admin-dashboard', label: 'Panel Administratora', icon: ShieldEllipsis, adminOnly: true },
+    ],
+  },
+  {
+    label: 'Koła i Finanse',
+    items: [
+      { id: 'circles', label: 'Koła i Nabór', icon: Users },
+      { id: 'projects-budgets', label: 'Projekty i Budżety', icon: Receipt },
+      { id: 'reservations', label: 'Rezerwacje Zasobów', icon: Calendar },
+      { id: 'deanery-reports', label: 'Raporty Dziekanatu', icon: FileText },
+    ],
+  },
+  {
+    label: 'Granty i Nauka',
+    items: [
+      { id: 'grants', label: 'Wyszukiwarka Grantów', icon: Search },
+      { id: 'research-publications', label: 'Badania i Publikacje', icon: BookOpen },
+      { id: 'languages-kb', label: 'Języki i Baza Grantowa', icon: BookMarked },
+    ],
+  },
+  {
+    label: 'Media AI i Społeczność',
+    items: [
+      { id: 'podcasts', label: 'Studio Podcastów AI', icon: Mic },
+      { id: 'presentations', label: 'Prezentacje i Trener', icon: Presentation },
+      { id: 'transcription-translate', label: 'Transkrypcja i Tłumacz', icon: Languages },
+      { id: 'analytics-gamification', label: 'Analityka i Grywalizacja', icon: Award },
+      { id: 'rodo-center', label: 'Centrum RODO i SSO', icon: ShieldCheck },
+    ],
+  },
+];
+
+const MODULE_TITLES: Record<ModuleId, string> = {
+  'researcher-dashboard': 'Pulpit Naukowca',
+  'admin-dashboard': 'Panel Administratora',
+  circles: 'Koła Naukowe i Nabór',
+  'projects-budgets': 'Projekty i Budżety Grantowe',
+  reservations: 'Rezerwacje Sal i Sprzętu',
+  'deanery-reports': 'Raporty dla Dziekanatu',
+  grants: 'Wyszukiwarka Grantów (PL / UE)',
+  'research-publications': 'Badania i Publikacje',
+  'languages-kb': 'Języki Obce i Baza Grantowa',
+  podcasts: 'Studio Podcastów AI',
+  presentations: 'Prezentacje i Trener Wystąpień',
+  'transcription-translate': 'Transkrypcja i Tłumaczenia',
+  'analytics-gamification': 'Analityka i Grywalizacja',
+  'rodo-center': 'Centrum RODO i SSO',
+};
+
+const WorkspaceShell: React.FC = () => {
+  const {
+    user,
+    authReady,
+    profile,
+    isAdmin,
+    notifications,
+    unreadCount,
+    login,
+    logout,
+    markNotificationRead,
+  } = useAuth();
+
+  const [activeModule, setActiveModule] = useState<ModuleId>('researcher-dashboard');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('akademia_theme') === 'dark';
+  });
+  const [podcastPrefill, setPodcastPrefill] = useState<{ title: string; content: string } | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) {
+      root.classList.add('dark');
+      localStorage.setItem('akademia_theme', 'dark');
+    } else {
+      root.classList.remove('dark');
+      localStorage.setItem('akademia_theme', 'light');
+    }
+  }, [darkMode]);
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFAFA] dark:bg-slate-950">
+        <div className="text-sm text-slate-600 dark:text-slate-400">
+          Inicjalizacja sesji uczelnianej AkademiaOS...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <LoginView onLogin={login} />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  const handleSendToPodcast = (title: string, content: string) => {
+    setPodcastPrefill({ title, content });
+    setActiveModule('podcasts');
+  };
+
+  const handleTriggerSmartReminder = async () => {
+    await sendSmartNotification(
+      user.uid,
+      'Inteligentne przypomnienie grantowe',
+      'Zbliża się okno składania wniosków NCN PRELUDIUM 25 oraz MNiSW SKN Tworzą Innowacje. Sprawdź listę kontrolną w Bazie Wiedzy.',
+      'grant',
+      'high'
+    );
+  };
+
+  const renderModule = () => {
+    switch (activeModule) {
+      case 'researcher-dashboard':
+        return <ResearcherDashboard onNavigate={setActiveModule} />;
+      case 'admin-dashboard':
+        return <AdminDashboard />;
+      case 'circles':
+        return <CirclesModule />;
+      case 'projects-budgets':
+        return <ProjectsBudgetsModule />;
+      case 'reservations':
+        return <ReservationsModule />;
+      case 'deanery-reports':
+        return <DeaneryReportsModule />;
+      case 'grants':
+        return <GrantsExplorerModule onNavigate={setActiveModule} />;
+      case 'research-publications':
+        return (
+          <ResearchPublicationsModule
+            onSendToPodcast={handleSendToPodcast}
+            onNavigate={setActiveModule}
+          />
+        );
+      case 'languages-kb':
+        return <LanguagesAndGrantKBModule />;
+      case 'podcasts':
+        return <PodcastStudioModule prefillArticle={podcastPrefill} />;
+      case 'presentations':
+        return <PresentationsModule />;
+      case 'transcription-translate':
+        return <TranscriptionTranslateModule />;
+      case 'analytics-gamification':
+        return <AnalyticsGamificationModule />;
+      case 'rodo-center':
+        return <RodoCenterModule />;
+      default:
+        return <ResearcherDashboard onNavigate={setActiveModule} />;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAFAFA] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex">
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
+        />
+      )}
+
+      {/* Sidebar Navigation (260px desktop) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="h-16 px-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <GraduationCap className="w-5 h-5 text-blue-700 dark:text-blue-400 shrink-0" />
+            <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+              AkademiaOS
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Zamknij menu"
+            className="p-1.5 text-slate-500 lg:hidden"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
+          {NAV_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((i) => !i.adminOnly || isAdmin);
+            if (visibleItems.length === 0) return null;
+            return (
+              <div key={group.label} className="space-y-1">
+                <p className="px-3 text-xs font-medium text-slate-400 dark:text-slate-500 mb-1.5">
+                  {group.label}
+                </p>
+                {visibleItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeModule === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveModule(item.id);
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg transition-colors whitespace-nowrap ${
+                        active
+                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 font-semibold'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white font-medium'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Account Footer */}
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3 shrink-0">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+              {profile?.displayName || user.displayName}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              {isAdmin ? 'Administrator Dziekanatu' : profile?.role === 'student' ? 'Student' : 'Naukowiec'} · {profile?.xp || 0} XP
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
+            >
+              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              {darkMode ? 'Jasny' : 'Ciemny'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 rounded-md"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Wyloguj
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Contextual Bar */}
+        <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-6 flex items-center justify-between gap-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Otwórz nawigację"
+              className="p-2 -ml-2 text-slate-600 dark:text-slate-300 lg:hidden"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm min-w-0">
+              <span className="text-slate-400 hidden sm:inline whitespace-nowrap">AkademiaOS</span>
+              <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">/</span>
+              <span className="font-display font-semibold text-slate-900 dark:text-white truncate">
+                {MODULE_TITLES[activeModule]}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <PWAInstallButton />
+            <button
+              type="button"
+              onClick={() => setNotifOpen((o) => !o)}
+              aria-label="Powiadomienia push"
+              className="relative inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap shrink-0"
+            >
+              <Bell className="w-4 h-4" />
+              <span className="hidden sm:inline">Powiadomienia</span>
+              {unreadCount > 0 && (
+                <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400">
+                  ({unreadCount})
+                </span>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* Main Viewport */}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8">
+          {renderModule()}
+        </main>
+      </div>
+
+      {/* Real-Time Push Notifications Drawer */}
+      {notifOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 h-full border-l border-slate-200 dark:border-slate-800 flex flex-col">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+                  Powiadomienia Push w Czasie Rzeczywistym
+                </h2>
+                <p className="text-xs text-slate-500">Synchronizacja na żywo z Firestore</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                aria-label="Zamknij panel powiadomień"
+                className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => void handleTriggerSmartReminder()}
+                className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+              >
+                + Wyślij inteligentny alert grantowy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen(false);
+                  setActiveModule('rodo-center');
+                }}
+                className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
+              >
+                Ustawienia Push
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+              {notifications.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">
+                  Brak nowych powiadomień. Aktywności w kołach, grantach i rezerwacjach pojawią się tutaj automatycznie.
+                </div>
+              ) : (
+                notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`p-5 space-y-1.5 ${
+                      n.read ? 'opacity-70' : 'bg-blue-50/40 dark:bg-blue-950/20'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{n.title}</p>
+                      {!n.read && (
+                        <button
+                          type="button"
+                          onClick={() => void markNotificationRead(n.id)}
+                          className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0"
+                        >
+                          Oznacz
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{n.body}</p>
+                    <p className="text-xs text-slate-400 font-mono">
+                      Kategoria: {n.category} · Priorytet: {n.priority === 'high' ? 'Wysoki' : 'Standardowy'}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <OfflineIndicator />
+    </div>
+  );
+};
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <WorkspaceShell />
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}

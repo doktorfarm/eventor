@@ -1,0 +1,578 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'krzysztofgolacki@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBetween(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNumberRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        isStringBetween(data.grantedBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'faculty', 'role', 'xp', 'level', 'badgesCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'academicTitle', 'faculty', 'department', 'role', 'xp', 'level', 'badgesCount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isStringBetween(data.displayName, 2, 100) &&
+        (!('academicTitle' in data) || isStringBetween(data.academicTitle, 0, 40)) &&
+        isStringBetween(data.faculty, 1, 120) &&
+        (!('department' in data) || isStringBetween(data.department, 0, 120)) &&
+        (data.role in ['student', 'researcher', 'admin']) &&
+        data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+        data.level is int && data.level >= 1 && data.level <= 100 &&
+        data.badgesCount is int && data.badgesCount >= 0 && data.badgesCount <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivatePII(data) {
+      return data.keys().hasAll(['uid', 'email', 'rodoConsentProcessing', 'rodoConsentNotifications', 'rodoConsentAnalytics', 'pushEnabled', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'studentIndexNumber', 'universitySystemId', 'rodoConsentProcessing', 'rodoConsentNotifications', 'rodoConsentAnalytics', 'pushEnabled', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isStringBetween(data.email, 3, 180) &&
+        (!('studentIndexNumber' in data) || isStringBetween(data.studentIndexNumber, 0, 32)) &&
+        (!('universitySystemId' in data) || isStringBetween(data.universitySystemId, 0, 64)) &&
+        data.rodoConsentProcessing is bool &&
+        data.rodoConsentNotifications is bool &&
+        data.rodoConsentAnalytics is bool &&
+        data.pushEnabled is bool &&
+        (data.preferredLanguage in ['pl', 'en', 'de', 'fr', 'es', 'uk']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScientificCircle(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'acronym', 'faculty', 'supervisor', 'description', 'status', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'acronym', 'faculty', 'supervisor', 'description', 'status', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isStringBetween(data.name, 3, 140) &&
+        isStringBetween(data.acronym, 2, 20) &&
+        isStringBetween(data.faculty, 2, 120) &&
+        isStringBetween(data.supervisor, 2, 100) &&
+        isStringBetween(data.description, 10, 1000) &&
+        (data.status in ['pending', 'active', 'archived']) &&
+        isNumberRange(data.annualBudgetPln, 0, 10000000) &&
+        isNumberRange(data.spentPln, 0, 10000000) &&
+        data.membersCount is int && data.membersCount >= 1 && data.membersCount <= 5000 &&
+        data.recruitmentOpen is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCircleApplication(data) {
+      return data.keys().hasAll(['circleId', 'applicantId', 'applicantName', 'faculty', 'motivation', 'skills', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['circleId', 'applicantId', 'applicantName', 'faculty', 'motivation', 'skills', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.circleId) &&
+        isValidId(data.applicantId) &&
+        isStringBetween(data.applicantName, 2, 100) &&
+        isStringBetween(data.faculty, 2, 120) &&
+        isStringBetween(data.motivation, 10, 800) &&
+        isStringBetween(data.skills, 0, 300) &&
+        (data.status in ['pending', 'approved', 'rejected']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResearchProject(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'grantProgram', 'fundingSource', 'currency', 'totalBudget', 'spentBudget', 'status', 'startDate', 'endDate', 'summary', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'circleId', 'title', 'grantProgram', 'fundingSource', 'currency', 'totalBudget', 'spentBudget', 'status', 'startDate', 'endDate', 'summary', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        (!('circleId' in data) || isStringBetween(data.circleId, 0, 128)) &&
+        isStringBetween(data.title, 3, 180) &&
+        isStringBetween(data.grantProgram, 2, 120) &&
+        isStringBetween(data.fundingSource, 2, 120) &&
+        (data.currency in ['PLN', 'EUR']) &&
+        isNumberRange(data.totalBudget, 0, 50000000) &&
+        isNumberRange(data.spentBudget, 0, 50000000) &&
+        (data.status in ['planning', 'active', 'reporting', 'completed']) &&
+        isStringBetween(data.startDate, 4, 20) &&
+        isStringBetween(data.endDate, 4, 20) &&
+        isStringBetween(data.summary, 5, 1200) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProjectExpense(data) {
+      return data.keys().hasAll(['projectId', 'ownerId', 'category', 'title', 'invoiceNumber', 'amount', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['projectId', 'ownerId', 'category', 'title', 'invoiceNumber', 'amount', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.projectId) &&
+        isValidId(data.ownerId) &&
+        (data.category in ['aparatura', 'wynagrodzenia', 'materialy', 'konferencje', 'uslugi']) &&
+        isStringBetween(data.title, 3, 160) &&
+        isStringBetween(data.invoiceNumber, 1, 60) &&
+        isNumberRange(data.amount, 0.01, 50000000) &&
+        (data.status in ['draft', 'submitted', 'approved', 'rejected']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll(['ownerId', 'resourceType', 'resourceName', 'location', 'requesterName', 'circleName', 'date', 'startTime', 'endTime', 'purpose', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'resourceType', 'resourceName', 'location', 'requesterName', 'circleName', 'date', 'startTime', 'endTime', 'purpose', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        (data.resourceType in ['room', 'equipment']) &&
+        isStringBetween(data.resourceName, 2, 140) &&
+        isStringBetween(data.location, 2, 140) &&
+        isStringBetween(data.requesterName, 2, 100) &&
+        isStringBetween(data.circleName, 2, 140) &&
+        isStringBetween(data.date, 8, 20) &&
+        isStringBetween(data.startTime, 4, 10) &&
+        isStringBetween(data.endTime, 4, 10) &&
+        isStringBetween(data.purpose, 3, 400) &&
+        (data.status in ['pending', 'confirmed', 'cancelled']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublication(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'authors', 'journal', 'year', 'type', 'status', 'abstractText', 'openAccess', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'authors', 'journal', 'year', 'doi', 'type', 'status', 'abstractText', 'openAccess', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isStringBetween(data.title, 3, 240) &&
+        isStringBetween(data.authors, 2, 300) &&
+        isStringBetween(data.journal, 2, 160) &&
+        data.year is int && data.year >= 1950 && data.year <= 2100 &&
+        (!('doi' in data) || isStringBetween(data.doi, 0, 100)) &&
+        (data.type in ['article', 'conference', 'monograph', 'dataset']) &&
+        (data.status in ['draft', 'review', 'published']) &&
+        isStringBetween(data.abstractText, 5, 2500) &&
+        data.openAccess is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPodcastEpisode(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'hostName', 'guestName', 'category', 'sourceArticleTitle', 'scriptText', 'scheduledDate', 'status', 'playsCount', 'durationMinutes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'hostName', 'guestName', 'category', 'sourceArticleTitle', 'scriptText', 'scheduledDate', 'status', 'playsCount', 'durationMinutes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isStringBetween(data.title, 3, 180) &&
+        isStringBetween(data.hostName, 2, 100) &&
+        isStringBetween(data.guestName, 0, 100) &&
+        isStringBetween(data.category, 2, 80) &&
+        isStringBetween(data.sourceArticleTitle, 0, 240) &&
+        isStringBetween(data.scriptText, 0, 8000) &&
+        isStringBetween(data.scheduledDate, 4, 30) &&
+        (data.status in ['planned', 'scripted', 'published']) &&
+        data.playsCount is int && data.playsCount >= 0 && data.playsCount <= 10000000 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPresentationDeck(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'researchTopic', 'targetAudience', 'slidesCount', 'slidesContent', 'coachFeedback', 'rehearsalMinutes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'researchTopic', 'targetAudience', 'slidesCount', 'slidesContent', 'coachFeedback', 'rehearsalMinutes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isStringBetween(data.title, 3, 180) &&
+        isStringBetween(data.researchTopic, 3, 240) &&
+        isStringBetween(data.targetAudience, 2, 120) &&
+        data.slidesCount is int && data.slidesCount >= 1 && data.slidesCount <= 100 &&
+        isStringBetween(data.slidesContent, 5, 8000) &&
+        isStringBetween(data.coachFeedback, 0, 2000) &&
+        data.rehearsalMinutes is int && data.rehearsalMinutes >= 0 && data.rehearsalMinutes <= 600 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeaneryReport(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'circleName', 'academicYear', 'summaryText', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'circleName', 'academicYear', 'summaryText', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        isStringBetween(data.title, 3, 180) &&
+        isStringBetween(data.circleName, 2, 140) &&
+        isStringBetween(data.academicYear, 4, 20) &&
+        isStringBetween(data.summaryText, 10, 8000) &&
+        (data.status in ['draft', 'submitted', 'approved']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'body', 'category', 'priority', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'body', 'category', 'priority', 'read', 'createdAt']) &&
+        isValidId(data.userId) &&
+        isStringBetween(data.title, 2, 140) &&
+        isStringBetween(data.body, 2, 500) &&
+        (data.category in ['grant', 'reservation', 'budget', 'circle', 'podcast', 'system']) &&
+        (data.priority in ['normal', 'high']) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['userId', 'channelId', 'channelName', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'channelId', 'channelName', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        isValidId(data.channelId) &&
+        isStringBetween(data.channelName, 2, 140) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorId', 'action', 'resourceType', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['actorId', 'action', 'resourceType', 'details', 'createdAt']) &&
+        isValidId(data.actorId) &&
+        isStringBetween(data.action, 2, 100) &&
+        isStringBetween(data.resourceType, 2, 80) &&
+        isStringBetween(data.details, 2, 400) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Trusted Admin Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminRecord(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Public Academic Profiles (PII-Free)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.role in ['student', 'researcher', 'admin']);
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        (incoming().role in ['student', 'researcher'] || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'academicTitle', 'faculty', 'department', 'xp', 'level', 'badgesCount', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Strictly isolated Private PII & RODO Consents
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isVerified() && isOwner(userId) &&
+          isValidUserPrivatePII(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && isVerified() && isValidUserPrivatePII(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (isOwner(userId) || isAdmin()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'studentIndexNumber', 'universitySystemId', 'rodoConsentProcessing', 'rodoConsentNotifications', 'rodoConsentAnalytics', 'pushEnabled', 'preferredLanguage', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 3. Scientific Circles & Recruitment Applications
+    match /circles/{circleId} {
+      allow get: if isValidId(circleId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status in ['active', 'pending'] || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(circleId) && isVerified() && isValidScientificCircle(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(circleId) && isVerified() && isValidScientificCircle(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            existing().status != 'archived' &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'acronym', 'faculty', 'supervisor', 'description', 'annualBudgetPln', 'spentPln', 'membersCount', 'recruitmentOpen', 'updatedAt']))
+        );
+      allow delete: if isValidId(circleId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+
+      match /applications/{applicationId} {
+        allow get: if isValidId(circleId) && isValidId(applicationId) && isSignedIn() &&
+          (existing().applicantId == request.auth.uid ||
+           get(/databases/$(database)/documents/circles/$(circleId)).data.ownerId == request.auth.uid ||
+           isAdmin());
+        allow list: if isValidId(circleId) && isSignedIn() &&
+          (resource.data.applicantId == request.auth.uid ||
+           get(/databases/$(database)/documents/circles/$(circleId)).data.ownerId == request.auth.uid ||
+           isAdmin());
+        allow create: if isValidId(circleId) && isValidId(applicationId) && isVerified() &&
+          isValidCircleApplication(incoming()) &&
+          incoming().circleId == circleId &&
+          incoming().applicantId == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/circles/$(circleId));
+        allow update: if isValidId(circleId) && isValidId(applicationId) && isVerified() &&
+          isValidCircleApplication(incoming()) &&
+          incoming().circleId == existing().circleId &&
+          incoming().applicantId == existing().applicantId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/circles/$(circleId)) && (
+            isAdmin() ||
+            (get(/databases/$(database)/documents/circles/$(circleId)).data.ownerId == request.auth.uid &&
+              existing().status == 'pending' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isValidId(circleId) && isValidId(applicationId) &&
+          (isAdmin() || (isVerified() && existing().applicantId == request.auth.uid));
+      }
+    }
+
+    // 4. Research Projects & Budget Expenses
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(projectId) && isVerified() && isValidResearchProject(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isVerified() && isValidResearchProject(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            existing().status != 'completed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'grantProgram', 'fundingSource', 'currency', 'totalBudget', 'spentBudget', 'status', 'startDate', 'endDate', 'summary', 'updatedAt']))
+        );
+      allow delete: if isValidId(projectId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+
+      match /expenses/{expenseId} {
+        allow get: if isValidId(projectId) && isValidId(expenseId) && isSignedIn() &&
+          (existing().ownerId == request.auth.uid ||
+           get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid ||
+           isAdmin());
+        allow list: if isValidId(projectId) && isSignedIn() &&
+          (resource.data.ownerId == request.auth.uid ||
+           get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid ||
+           isAdmin());
+        allow create: if isValidId(projectId) && isValidId(expenseId) && isVerified() &&
+          isValidProjectExpense(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/projects/$(projectId)) &&
+          (get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin());
+        allow update: if isValidId(projectId) && isValidId(expenseId) && isVerified() &&
+          isValidProjectExpense(incoming()) &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/projects/$(projectId)) && (
+            isAdmin() ||
+            (existing().ownerId == request.auth.uid &&
+              existing().status != 'approved' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'invoiceNumber', 'amount', 'status', 'updatedAt']))
+          );
+        allow delete: if isValidId(projectId) && isValidId(expenseId) &&
+          (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid && existing().status != 'approved'));
+      }
+    }
+
+    // 5. Room & Equipment Reservations
+    match /reservations/{reservationId} {
+      allow get: if isValidId(reservationId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status in ['pending', 'confirmed'] || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reservationId) && isVerified() && isValidReservation(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reservationId) && isVerified() && isValidReservation(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            existing().status != 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'purpose', 'date', 'startTime', 'endTime', 'updatedAt']))
+        );
+      allow delete: if isValidId(reservationId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+    }
+
+    // 6. Research & Publications
+    match /publications/{publicationId} {
+      allow get: if isValidId(publicationId) && isSignedIn() &&
+        (existing().status == 'published' || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.status == 'published' || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(publicationId) && isVerified() && isValidPublication(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(publicationId) && isVerified() && isValidPublication(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'authors', 'journal', 'year', 'doi', 'type', 'status', 'abstractText', 'openAccess', 'updatedAt']))
+        );
+      allow delete: if isValidId(publicationId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+    }
+
+    // 7. AI Podcasts & Guest Schedules
+    match /podcasts/{podcastId} {
+      allow get: if isValidId(podcastId) && isSignedIn();
+      allow list: if isSignedIn() && (resource.data.status in ['planned', 'scripted', 'published'] || resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(podcastId) && isVerified() && isValidPodcastEpisode(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(podcastId) && isVerified() && isValidPodcastEpisode(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'guestName', 'category', 'sourceArticleTitle', 'scriptText', 'scheduledDate', 'status', 'playsCount', 'durationMinutes', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['playsCount', 'updatedAt']) &&
+            incoming().playsCount == existing().playsCount + 1)
+        );
+      allow delete: if isValidId(podcastId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+    }
+
+    // 8. Research Presentations & Pitch Coaching
+    match /presentations/{presentationId} {
+      allow get: if isValidId(presentationId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(presentationId) && isVerified() && isValidPresentationDeck(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(presentationId) && isVerified() && isValidPresentationDeck(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'researchTopic', 'targetAudience', 'slidesCount', 'slidesContent', 'coachFeedback', 'rehearsalMinutes', 'updatedAt']))
+        );
+      allow delete: if isValidId(presentationId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+    }
+
+    // 9. Deanery Activity Reports
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isVerified() && isValidDeaneryReport(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status in ['draft', 'submitted'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isVerified() && isValidDeaneryReport(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid &&
+            existing().status != 'approved' &&
+            incoming().status in ['draft', 'submitted'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'circleName', 'academicYear', 'summaryText', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(reportId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid && existing().status != 'approved'));
+    }
+
+    // 10. Real-Time Smart Push Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isVerified() && isValidNotification(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isVerified() && isValidNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+        );
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+    }
+
+    // 11. Podcast Channel Subscriptions
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(subscriptionId) && isVerified() && isValidSubscription(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(subscriptionId) && isVerified() && isValidSubscription(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().channelId == existing().channelId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']))
+        );
+      allow delete: if isValidId(subscriptionId) && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+    }
+
+    // 12. RODO & Governance Audit Logs (Append-only)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().actorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.actorId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerified() && isValidAuditLog(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

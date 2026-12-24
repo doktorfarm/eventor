@@ -1,0 +1,237 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type ModuleId =
+  | 'researcher-dashboard'
+  | 'admin-dashboard'
+  | 'circles'
+  | 'projects-budgets'
+  | 'reservations'
+  | 'deanery-reports'
+  | 'grants'
+  | 'research-publications'
+  | 'languages-kb'
+  | 'podcasts'
+  | 'presentations'
+  | 'transcription-translate'
+  | 'analytics-gamification'
+  | 'rodo-center';
+
+export type UserRole = 'student' | 'researcher' | 'admin';
+
+export interface UserProfile {
+  id: string;
+  uid: string;
+  displayName: string;
+  academicTitle?: string;
+  faculty: string;
+  department?: string;
+  role: UserRole;
+  xp: number;
+  level: number;
+  badgesCount: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface UserPrivatePII {
+  uid: string;
+  email: string;
+  studentIndexNumber?: string;
+  universitySystemId?: string;
+  rodoConsentProcessing: boolean;
+  rodoConsentNotifications: boolean;
+  rodoConsentAnalytics: boolean;
+  pushEnabled: boolean;
+  preferredLanguage: 'pl' | 'en' | 'de' | 'fr' | 'es' | 'uk';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ScientificCircle {
+  id: string;
+  ownerId: string;
+  name: string;
+  acronym: string;
+  faculty: string;
+  supervisor: string;
+  description: string;
+  status: 'pending' | 'active' | 'archived';
+  annualBudgetPln: number;
+  spentPln: number;
+  membersCount: number;
+  recruitmentOpen: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface CircleApplication {
+  id: string;
+  circleId: string;
+  applicantId: string;
+  applicantName: string;
+  faculty: string;
+  motivation: string;
+  skills: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ResearchProject {
+  id: string;
+  ownerId: string;
+  circleId?: string;
+  title: string;
+  grantProgram: string;
+  fundingSource: string;
+  currency: 'PLN' | 'EUR';
+  totalBudget: number;
+  spentBudget: number;
+  status: 'planning' | 'active' | 'reporting' | 'completed';
+  startDate: string;
+  endDate: string;
+  summary: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ProjectExpense {
+  id: string;
+  projectId: string;
+  ownerId: string;
+  category: 'aparatura' | 'wynagrodzenia' | 'materialy' | 'konferencje' | 'uslugi';
+  title: string;
+  invoiceNumber: string;
+  amount: number;
+  status: 'draft' | 'submitted' | 'approved' | 'rejected';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ResourceReservation {
+  id: string;
+  ownerId: string;
+  resourceType: 'room' | 'equipment';
+  resourceName: string;
+  location: string;
+  requesterName: string;
+  circleName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  purpose: string;
+  status: 'pending' | 'confirmed' | 'cancelled';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Publication {
+  id: string;
+  ownerId: string;
+  title: string;
+  authors: string;
+  journal: string;
+  year: number;
+  doi?: string;
+  type: 'article' | 'conference' | 'monograph' | 'dataset';
+  status: 'draft' | 'review' | 'published';
+  abstractText: string;
+  openAccess: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PodcastEpisode {
+  id: string;
+  ownerId: string;
+  title: string;
+  hostName: string;
+  guestName: string;
+  category: string;
+  sourceArticleTitle: string;
+  scriptText: string;
+  scheduledDate: string;
+  status: 'planned' | 'scripted' | 'published';
+  playsCount: number;
+  durationMinutes: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PresentationDeck {
+  id: string;
+  ownerId: string;
+  title: string;
+  researchTopic: string;
+  targetAudience: string;
+  slidesCount: number;
+  slidesContent: string;
+  coachFeedback: string;
+  rehearsalMinutes: number;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface DeaneryReport {
+  id: string;
+  ownerId: string;
+  title: string;
+  circleName: string;
+  academicYear: string;
+  summaryText: string;
+  status: 'draft' | 'submitted' | 'approved';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PushNotification {
+  id: string;
+  userId: string;
+  title: string;
+  body: string;
+  category: 'grant' | 'reservation' | 'budget' | 'circle' | 'podcast' | 'system';
+  priority: 'normal' | 'high';
+  read: boolean;
+  createdAt?: Timestamp;
+}
+
+export interface PodcastSubscription {
+  id: string;
+  userId: string;
+  channelId: string;
+  channelName: string;
+  active: boolean;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface AuditLog {
+  id: string;
+  actorId: string;
+  action: string;
+  resourceType: string;
+  details: string;
+  createdAt?: Timestamp;
+}
+
+export interface GrantOpportunity {
+  id: string;
+  title: string;
+  agency: string;
+  scope: 'Krajowy (Polska)' | 'Unia Europejska' | 'Międzynarodowy';
+  discipline: string;
+  targetAudience: string;
+  maxAmount: string;
+  currency: 'PLN' | 'EUR';
+  deadline: string;
+  eligibility: string;
+  summary: string;
+  officialUrl: string;
+}
+
+export interface AIRecommendation {
+  type: string;
+  title: string;
+  rationale: string;
+  actionModule: string;
+}

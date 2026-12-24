@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted university deanery administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public academic profile without personally identifiable information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "academicTitle": { "type": "string", "maxLength": 40 },
+        "faculty": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["student", "researcher", "admin"] },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "badgesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "faculty", "role", "xp", "level", "badgesCount", "createdAt", "updatedAt"]
+    },
+    "UserPrivatePII": {
+      "title": "UserPrivatePII",
+      "description": "Strictly isolated PII, USOS/university SSO identity, and RODO consents.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "studentIndexNumber": { "type": "string", "maxLength": 32 },
+        "universitySystemId": { "type": "string", "maxLength": 64 },
+        "rodoConsentProcessing": { "type": "boolean" },
+        "rodoConsentNotifications": { "type": "boolean" },
+        "rodoConsentAnalytics": { "type": "boolean" },
+        "pushEnabled": { "type": "boolean" },
+        "preferredLanguage": { "type": "string", "enum": ["pl", "en", "de", "fr", "es", "uk"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "rodoConsentProcessing", "rodoConsentNotifications", "rodoConsentAnalytics", "pushEnabled", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "ScientificCircle": {
+      "title": "ScientificCircle",
+      "description": "University student scientific circle (koło naukowe).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "acronym": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "faculty": { "type": "string", "maxLength": 120 },
+        "supervisor": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "active", "archived"] },
+        "annualBudgetPln": { "type": "number" },
+        "spentPln": { "type": "number" },
+        "membersCount": { "type": "integer" },
+        "recruitmentOpen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "acronym", "faculty", "supervisor", "description", "status", "annualBudgetPln", "spentPln", "membersCount", "recruitmentOpen", "createdAt", "updatedAt"]
+    },
+    "CircleApplication": {
+      "title": "CircleApplication",
+      "description": "Student recruitment application to a scientific circle.",
+      "type": "object",
+      "properties": {
+        "circleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "faculty": { "type": "string", "maxLength": 120 },
+        "motivation": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "skills": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circleId", "applicantId", "applicantName", "faculty", "motivation", "skills", "status", "createdAt", "updatedAt"]
+    },
+    "ResearchProject": {
+      "title": "ResearchProject",
+      "description": "Academic research or grant-funded project with budget tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "circleId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "grantProgram": { "type": "string", "maxLength": 120 },
+        "fundingSource": { "type": "string", "maxLength": 120 },
+        "currency": { "type": "string", "enum": ["PLN", "EUR"] },
+        "totalBudget": { "type": "number" },
+        "spentBudget": { "type": "number" },
+        "status": { "type": "string", "enum": ["planning", "active", "reporting", "completed"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "grantProgram", "fundingSource", "currency", "totalBudget", "spentBudget", "status", "startDate", "endDate", "summary", "createdAt", "updatedAt"]
+    },
+    "ProjectExpense": {
+      "title": "ProjectExpense",
+      "description": "Budget settlement line item for a research project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["aparatura", "wynagrodzenia", "materialy", "konferencje", "uslugi"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "invoiceNumber": { "type": "string", "maxLength": 60 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "submitted", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "ownerId", "category", "title", "invoiceNumber", "amount", "status", "createdAt", "updatedAt"]
+    },
+    "ResourceReservation": {
+      "title": "ResourceReservation",
+      "description": "University lecture hall, laboratory, or equipment reservation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceType": { "type": "string", "enum": ["room", "equipment"] },
+        "resourceName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "location": { "type": "string", "maxLength": 140 },
+        "requesterName": { "type": "string", "maxLength": 100 },
+        "circleName": { "type": "string", "maxLength": 140 },
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "purpose": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "resourceType", "resourceName", "location", "requesterName", "circleName", "date", "startTime", "endTime", "purpose", "status", "createdAt", "updatedAt"]
+    },
+    "Publication": {
+      "title": "Publication",
+      "description": "Research study, manuscript, or academic publication.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "authors": { "type": "string", "maxLength": 300 },
+        "journal": { "type": "string", "maxLength": 160 },
+        "year": { "type": "integer" },
+        "doi": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["article", "conference", "monograph", "dataset"] },
+        "status": { "type": "string", "enum": ["draft", "review", "published"] },
+        "abstractText": { "type": "string", "maxLength": 2500 },
+        "openAccess": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "authors", "journal", "year", "type", "status", "abstractText", "openAccess", "createdAt", "updatedAt"]
+    },
+    "PodcastEpisode": {
+      "title": "PodcastEpisode",
+      "description": "AI-generated scientific podcast episode or planned guest recording.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "hostName": { "type": "string", "maxLength": 100 },
+        "guestName": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "maxLength": 80 },
+        "sourceArticleTitle": { "type": "string", "maxLength": 240 },
+        "scriptText": { "type": "string", "maxLength": 8000 },
+        "scheduledDate": { "type": "string", "maxLength": 30 },
+        "status": { "type": "string", "enum": ["planned", "scripted", "published"] },
+        "playsCount": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "hostName", "guestName", "category", "sourceArticleTitle", "scriptText", "scheduledDate", "status", "playsCount", "durationMinutes", "createdAt", "updatedAt"]
+    },
+    "PresentationDeck": {
+      "title": "PresentationDeck",
+      "description": "Research presentation deck and AI pitch coaching record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "researchTopic": { "type": "string", "maxLength": 240 },
+        "targetAudience": { "type": "string", "maxLength": 120 },
+        "slidesCount": { "type": "integer" },
+        "slidesContent": { "type": "string", "maxLength": 8000 },
+        "coachFeedback": { "type": "string", "maxLength": 2000 },
+        "rehearsalMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "researchTopic", "targetAudience", "slidesCount", "slidesContent", "coachFeedback", "rehearsalMinutes", "createdAt", "updatedAt"]
+    },
+    "DeaneryReport": {
+      "title": "DeaneryReport",
+      "description": "Automated or curated activity report for the university deanery.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "circleName": { "type": "string", "maxLength": 140 },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "summaryText": { "type": "string", "maxLength": 8000 },
+        "status": { "type": "string", "enum": ["draft", "submitted", "approved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "circleName", "academicYear", "summaryText", "status", "createdAt", "updatedAt"]
+    },
+    "PushNotification": {
+      "title": "PushNotification",
+      "description": "Real-time smart notification for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["grant", "reservation", "budget", "circle", "podcast", "system"] },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "priority", "read", "createdAt"]
+    },
+    "PodcastSubscription": {
+      "title": "PodcastSubscription",
+      "description": "User subscription to a university podcast channel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelId": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channelName": { "type": "string", "maxLength": 140 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channelId", "channelName", "active", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "RODO and governance audit trail entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 100 },
+        "resourceType": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "resourceType", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted deanery administrators."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public academic profiles (PII-free)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivatePII" },
+      "description": "Strictly isolated PII, student index numbers, and RODO consents."
+    },
+    "/circles/{circleId}": {
+      "schema": { "$ref": "#/entities/ScientificCircle" },
+      "description": "Student scientific circles registered at the university."
+    },
+    "/circles/{circleId}/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/CircleApplication" },
+      "description": "Recruitment applications to a specific scientific circle."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ResearchProject" },
+      "description": "Research and grant-funded projects."
+    },
+    "/projects/{projectId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ProjectExpense" },
+      "description": "Financial settlement expenses belonging to a project."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/ResourceReservation" },
+      "description": "University room and laboratory equipment reservations."
+    },
+    "/publications/{publicationId}": {
+      "schema": { "$ref": "#/entities/Publication" },
+      "description": "Research studies and academic publications."
+    },
+    "/podcasts/{podcastId}": {
+      "schema": { "$ref": "#/entities/PodcastEpisode" },
+      "description": "AI-generated scientific podcast episodes and guest schedules."
+    },
+    "/presentations/{presentationId}": {
+      "schema": { "$ref": "#/entities/PresentationDeck" },
+      "description": "Research presentation decks and rehearsal logs."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/DeaneryReport" },
+      "description": "Deanery activity reports."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/PushNotification" },
+      "description": "Real-time user notifications."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/PodcastSubscription" },
+      "description": "Podcast channel subscriptions per user."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "RODO and governance audit logs."
+    }
+  }
+}

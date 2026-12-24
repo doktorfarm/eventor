@@ -1,0 +1,540 @@
+import React, { useEffect, useState } from 'react';
+import { Plus, Search, UserPlus, Users } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import {
+  createCircle,
+  decideCircleApplication,
+  listCircleApplications,
+  listCircles,
+  submitCircleApplication,
+  updateCircleStatusOrRecruitment,
+} from '../lib/firestoreService';
+import type { CircleApplication, ScientificCircle } from '../types';
+
+export const CirclesModule: React.FC = () => {
+  const { user, profile, isAdmin } = useAuth();
+  const [circles, setCircles] = useState<ScientificCircle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState<'all' | 'open' | 'mine'>('all');
+  const [showCreateForm, setShowCreateForm] = useState(false);
+
+  // Create form state
+  const [name, setName] = useState('');
+  const [acronym, setAcronym] = useState('');
+  const [faculty, setFaculty] = useState(profile?.faculty || 'Wydział Elektroniki i Technik Informacyjnych');
+  const [supervisor, setSupervisor] = useState('');
+  const [description, setDescription] = useState('');
+  const [annualBudgetPln, setAnnualBudgetPln] = useState('35000');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Recruitment modal / drawer state
+  const [selectedCircle, setSelectedCircle] = useState<ScientificCircle | null>(null);
+  const [applications, setApplications] = useState<CircleApplication[]>([]);
+  const [loadingApps, setLoadingApps] = useState(false);
+  const [motivation, setMotivation] = useState('');
+  const [skills, setSkills] = useState('');
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const items = await listCircles();
+      setCircles(items);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const openCircleRecruitment = async (circle: ScientificCircle) => {
+    setSelectedCircle(circle);
+    setStatusMessage(null);
+    if (!user) return;
+    setLoadingApps(true);
+    try {
+      const canManage = circle.ownerId === user.uid || isAdmin;
+      const apps = await listCircleApplications(circle.id, user.uid, canManage);
+      setApplications(apps);
+    } finally {
+      setLoadingApps(false);
+    }
+  };
+
+  const handleCreateCircle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !name.trim() || !acronym.trim()) return;
+    setSubmitting(true);
+    try {
+      await createCircle(user.uid, {
+        name,
+        acronym: acronym.toUpperCase(),
+        faculty,
+        supervisor: supervisor || 'dr hab. Opiekun Naukowy',
+        description: description.length >= 10 ? description : `${name} — działalność badawcza i studencka.`,
+        annualBudgetPln: Number(annualBudgetPln) || 0,
+        recruitmentOpen: true,
+      });
+      setName('');
+      setAcronym('');
+      setSupervisor('');
+      setDescription('');
+      setShowCreateForm(false);
+      await loadData();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleApply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !selectedCircle || motivation.trim().length < 10) return;
+    setSubmitting(true);
+    try {
+      await submitCircleApplication(selectedCircle.id, user.uid, {
+        applicantName: profile?.displayName || user.displayName || 'Student',
+        faculty: profile?.faculty || 'Wydział Akademicki',
+        motivation,
+        skills,
+      });
+      setMotivation('');
+      setSkills('');
+      setStatusMessage('Zgłoszenie rekrutacyjne zostało wysłane do opiekuna koła (+30 XP).');
+      await openCircleRecruitment(selectedCircle);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDecision = async (app: CircleApplication, decision: 'approved' | 'rejected') => {
+    if (!selectedCircle) return;
+    await decideCircleApplication(selectedCircle.id, app.id, decision);
+    if (decision === 'approved') {
+      await updateCircleStatusOrRecruitment(selectedCircle.id, {
+        membersCount: (selectedCircle.membersCount || 1) + 1,
+      });
+      await loadData();
+    }
+    await openCircleRecruitment(selectedCircle);
+  };
+
+  const toggleRecruitment = async (circle: ScientificCircle) => {
+    await updateCircleStatusOrRecruitment(circle.id, {
+      recruitmentOpen: !circle.recruitmentOpen,
+    });
+    await loadData();
+  };
+
+  const filtered = circles.filter((c) => {
+    const matchesSearch =
+      c.name.toLowerCase().includes(search.toLowerCase()) ||
+      c.acronym.toLowerCase().includes(search.toLowerCase()) ||
+      c.faculty.toLowerCase().includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+    if (filterMode === 'open') return c.recruitmentOpen;
+    if (filterMode === 'mine') return c.ownerId === user?.uid;
+    return true;
+  });
+
+  return (
+    <div className="space-y-8">
+      {/* Header & Controls */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            Koła Naukowe i Nabór Członków
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Rejestr aktywnych kół naukowych uczelni, nadzór nad budżetem rocznym oraz obsługa zgłoszeń studenckich.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowCreateForm((v) => !v)}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          {showCreateForm ? 'Zamknij formularz' : 'Zarejestruj koło naukowe'}
+        </button>
+      </div>
+
+      {/* Create Form */}
+      {showCreateForm && (
+        <form
+          onSubmit={handleCreateCircle}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5"
+        >
+          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+            Nowe koło naukowe
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="block space-y-1.5 md:col-span-2">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Pełna nazwa koła</span>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={140}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="np. Koło Naukowe Fotoniki i Laserów"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Akronim</span>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={20}
+                value={acronym}
+                onChange={(e) => setAcronym(e.target.value)}
+                placeholder="np. KNFL"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Wydział</span>
+              <input
+                type="text"
+                required
+                value={faculty}
+                onChange={(e) => setFaculty(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Opiekun naukowy</span>
+              <input
+                type="text"
+                required
+                value={supervisor}
+                onChange={(e) => setSupervisor(e.target.value)}
+                placeholder="dr hab. inż. Jan Kowalski"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Budżet roczny (PLN)</span>
+              <input
+                type="number"
+                min={0}
+                value={annualBudgetPln}
+                onChange={(e) => setAnnualBudgetPln(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Obszar badawczy i opis działalności</span>
+            <textarea
+              required
+              minLength={10}
+              maxLength={1000}
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Opisz realizowane projekty, profil członków oraz cele badawcze koła..."
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+            />
+          </label>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
+            >
+              Anuluj
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-4 py-2 text-sm font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 rounded-lg disabled:opacity-60"
+            >
+              {submitting ? 'Zapisywanie...' : 'Zapisz koło'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Szukaj po nazwie, akronimie lub wydziale..."
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+          />
+        </div>
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg self-start">
+          {[
+            { id: 'all', label: 'Wszystkie' },
+            { id: 'open', label: 'Otwarty nabór' },
+            { id: 'mine', label: 'Moje koła' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilterMode(tab.id as 'all' | 'open' | 'mine')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                filterMode === tab.id
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Circles Grid */}
+      {loading ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {[1, 2].map((i) => (
+            <div key={i} className="h-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 animate-pulse" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
+          <Users className="w-8 h-8 text-slate-400 mx-auto" />
+          <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+            Brak zarejestrowanych kół spełniających kryteria
+          </h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+            Zarejestruj nowe koło naukowe lub załaduj zestaw startowy uczelni z Pulpitu Naukowca.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {filtered.map((circle) => {
+            const pct = circle.annualBudgetPln > 0
+              ? Math.min(100, Math.round((circle.spentPln / circle.annualBudgetPln) * 100))
+              : 0;
+            const canManage = circle.ownerId === user?.uid || isAdmin;
+
+            return (
+              <article
+                key={circle.id}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col justify-between gap-5"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {circle.acronym} · {circle.faculty}
+                      </p>
+                      <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white mt-0.5">
+                        {circle.name}
+                      </h3>
+                    </div>
+                    <span
+                      className={`text-xs font-medium whitespace-nowrap shrink-0 ${
+                        circle.recruitmentOpen
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {circle.recruitmentOpen ? 'Nabór otwarty' : 'Nabór zamknięty'}
+                    </span>
+                  </div>
+
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {circle.description}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-1">
+                    <span>Opiekun: {circle.supervisor}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums">{circle.membersCount} członków</span>
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 dark:text-slate-400">Wykorzystanie budżetu</span>
+                      <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                        {circle.spentPln.toLocaleString('pl-PL')} / {circle.annualBudgetPln.toLocaleString('pl-PL')} PLN ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-blue-700 dark:bg-blue-500 rounded-full"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void openCircleRecruitment(circle)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      {canManage ? 'Zarządzaj naborem i zgłoszeniami' : 'Aplikuj do koła'}
+                    </button>
+
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleRecruitment(circle)}
+                        className="px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        {circle.recruitmentOpen ? 'Zakończ nabór' : 'Otwórz nabór'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Recruitment Panel */}
+      {selectedCircle && (
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Moduł rekrutacji członków</p>
+              <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+                {selectedCircle.name} ({selectedCircle.acronym})
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedCircle(null)}
+              className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            >
+              Zamknij panel
+            </button>
+          </div>
+
+          {statusMessage && (
+            <div className="p-3 text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg">
+              {statusMessage}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Apply Form */}
+            <form onSubmit={handleApply} className="space-y-4">
+              <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+                Wyślij zgłoszenie członkowskie
+              </h3>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Motywacja i obszary zainteresowań badawczych
+                </span>
+                <textarea
+                  required
+                  minLength={10}
+                  maxLength={800}
+                  rows={3}
+                  value={motivation}
+                  onChange={(e) => setMotivation(e.target.value)}
+                  placeholder="Napisz, w jakich projektach chcesz uczestniczyć i jakie zagadnienia Cię interesują..."
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Kompetencje (np. Python, CAD, analizy statystyczne, pisanie grantów)
+                </span>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={skills}
+                  onChange={(e) => setSkills(e.target.value)}
+                  placeholder="Wymień narzędzia lub doświadczenie laboratoryjne"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={submitting || !selectedCircle.recruitmentOpen}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors"
+              >
+                {selectedCircle.recruitmentOpen ? 'Złóż aplikację' : 'Nabór aktualnie zamknięty'}
+              </button>
+            </form>
+
+            {/* Applications List */}
+            <div className="space-y-3">
+              <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+                Złożone zgłoszenia ({applications.length})
+              </h3>
+              {loadingApps ? (
+                <p className="text-sm text-slate-500">Wczytywanie zgłoszeń...</p>
+              ) : applications.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Brak zgłoszeń do wyświetlenia dla tego koła.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-b border-slate-100 dark:border-slate-800">
+                  {applications.map((app) => {
+                    const canDecide =
+                      (selectedCircle.ownerId === user?.uid || isAdmin) && app.status === 'pending';
+                    return (
+                      <div key={app.id} className="py-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium text-slate-900 dark:text-white">
+                            {app.applicantName}
+                          </span>
+                          <span
+                            className={`text-xs font-medium ${
+                              app.status === 'approved'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : app.status === 'rejected'
+                                  ? 'text-red-700 dark:text-red-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            {app.status === 'approved'
+                              ? 'Przyjęty'
+                              : app.status === 'rejected'
+                                ? 'Odrzucony'
+                                : 'Oczekuje'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{app.faculty} · {app.skills || 'Brak podanych umiejętności'}</p>
+                        <p className="text-sm text-slate-700 dark:text-slate-300">{app.motivation}</p>
+                        {canDecide && (
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => void handleDecision(app, 'approved')}
+                              className="px-3 py-1 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-md"
+                            >
+                              Zaakceptuj członka
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleDecision(app, 'rejected')}
+                              className="px-3 py-1 text-xs font-medium text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-md"
+                            >
+                              Odrzuć
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

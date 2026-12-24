@@ -1,0 +1,6 @@
+{
+  "name": "AkademiaOS",
+  "description": "Zintegrowana platforma uczelniana do zarządzania kołami naukowymi, projektami badawczymi, budżetami grantowymi, rezerwacjami sal i sprzętu, podcastami AI oraz raportowaniem dla dziekanatu z pełną zgodnością z RODO i trybem offline.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

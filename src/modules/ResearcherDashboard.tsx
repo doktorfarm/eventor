@@ -1,0 +1,306 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Database, Loader2, RefreshCw } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
+import {
+  listCircles,
+  listPodcasts,
+  listProjects,
+  listPublications,
+  listReservations,
+  seedUniversityDemoData,
+} from '../lib/firestoreService';
+import type { AIRecommendation, ModuleId, ResearchProject, ResourceReservation } from '../types';
+
+interface ResearcherDashboardProps {
+  onNavigate: (module: ModuleId) => void;
+}
+
+export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavigate }) => {
+  const { user, profile, privatePii, isAdmin, refreshProfile } = useAuth();
+  const [counts, setCounts] = useState({ circles: 0, projects: 0, publications: 0, podcasts: 0 });
+  const [projects, setProjects] = useState<ResearchProject[]>([]);
+  const [reservations, setReservations] = useState<ResourceReservation[]>([]);
+  const [recommendations, setRecommendations] = useState<AIRecommendation[]>([]);
+  const [loadingRecs, setLoadingRecs] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [recError, setRecError] = useState<string | null>(null);
+
+  const loadOverview = async () => {
+    if (!user) return;
+    const [circles, projs, pubs, pods, resList] = await Promise.all([
+      listCircles(),
+      listProjects(user.uid, isAdmin),
+      listPublications(user.uid),
+      listPodcasts(),
+      listReservations(),
+    ]);
+    setCounts({
+      circles: circles.length,
+      projects: projs.length,
+      publications: pubs.length,
+      podcasts: pods.length,
+    });
+    setProjects(projs.slice(0, 4));
+    setReservations(resList.slice(0, 4));
+  };
+
+  useEffect(() => {
+    void loadOverview();
+  }, [user?.uid, isAdmin]);
+
+  const fetchAIRecommendations = async () => {
+    setRecError(null);
+    setLoadingRecs(true);
+    try {
+      const interests = projects.map((p) => p.title).join('; ') || 'granty NCN, robotyka, publikacje Open Access, podcasty naukowe';
+      const res = await fetch('/api/ai/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          faculty: profile?.faculty,
+          role: profile?.role,
+          interests,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Nie udało się wygenerować rekomendacji.');
+      setRecommendations(Array.isArray(data.items) ? data.items : []);
+    } catch (err) {
+      setRecError(err instanceof Error ? err.message : 'Błąd silnika rekomendacji AI.');
+    } finally {
+      setLoadingRecs(false);
+    }
+  };
+
+  const handleSeedStarterData = async () => {
+    if (!user) return;
+    setSeeding(true);
+    try {
+      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || 'Badacz');
+      await refreshProfile();
+      await loadOverview();
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const mapActionToModule = (actionModule: string): ModuleId => {
+    const lower = actionModule.toLowerCase();
+    if (lower.includes('grant')) return 'grants';
+    if (lower.includes('podcast')) return 'podcasts';
+    if (lower.includes('pub') || lower.includes('badan')) return 'research-publications';
+    if (lower.includes('prezent')) return 'presentations';
+    if (lower.includes('język') || lower.includes('wiedz')) return 'languages-kb';
+    if (lower.includes('koł')) return 'circles';
+    return 'grants';
+  };
+
+  const totalBudget = projects.reduce((s, p) => s + p.totalBudget, 0);
+  const nearestGrants = POLISH_AND_EU_GRANTS.slice(0, 4);
+
+  return (
+    <div className="space-y-8">
+      {/* Greeting & Quick Seed */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            {profile?.faculty || 'Uczelnia Wyższa'} · Indeks: {privatePii?.studentIndexNumber || 'USOS'} · Poziom {profile?.level || 1} ({profile?.xp || 0} XP)
+          </p>
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+            Pulpit Naukowca — {profile?.academicTitle ? `${profile.academicTitle} ` : ''}{profile?.displayName}
+          </h1>
+        </div>
+
+        {counts.circles === 0 && counts.projects === 0 && (
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={() => void handleSeedStarterData()}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+            {seeding ? 'Inicjalizowanie danych uczelni...' : 'Załaduj pakiet startowy danych uczelni'}
+          </button>
+        )}
+      </div>
+
+      {/* 4-Column KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <button
+          type="button"
+          onClick={() => onNavigate('circles')}
+          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+        >
+          <p className="text-xs text-slate-500">Aktywne koła naukowe</p>
+          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
+            {counts.circles}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('projects-budgets')}
+          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+        >
+          <p className="text-xs text-slate-500">Projekty i portfel grantowy</p>
+          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
+            {counts.projects} · {totalBudget.toLocaleString('pl-PL')}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('research-publications')}
+          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+        >
+          <p className="text-xs text-slate-500">Publikacje i manuskrypty</p>
+          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
+            {counts.publications}
+          </p>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('podcasts')}
+          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 rounded-xl p-5 space-y-1 transition-colors"
+        >
+          <p className="text-xs text-slate-500">Odcinki podcastów AI</p>
+          <p className="font-mono text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-400">
+            {counts.podcasts}
+          </p>
+        </button>
+      </div>
+
+      {/* AI Content Recommendations Engine */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div>
+            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              System Rekomendacji Treści Oparty na Sztucznej Inteligencji
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Spersonalizowane sugestie grantów, szkoleń, publikacji i tematów podcastów dopasowane do Twojego wydziału i aktualnych projektów.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={loadingRecs}
+            onClick={() => void fetchAIRecommendations()}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 rounded-lg disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            {loadingRecs ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            {loadingRecs ? 'Dopasowywanie...' : 'Wygeneruj rekomendacje AI'}
+          </button>
+        </div>
+
+        {recError && (
+          <div className="p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg">
+            {recError}
+          </div>
+        )}
+
+        {recommendations.length === 0 ? (
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Kliknij „Wygeneruj rekomendacje AI”, aby otrzymać indywidualną listę 4 priorytetowych działań naukowych i grantowych.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {recommendations.map((rec, idx) => (
+              <div
+                key={idx}
+                className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 space-y-2 flex flex-col justify-between"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-blue-700 dark:text-blue-400">{rec.type}</p>
+                  <h3 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+                    {rec.title}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {rec.rationale}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(mapActionToModule(rec.actionModule))}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-white hover:text-blue-700 pt-1"
+                >
+                  Otwórz moduł
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Bottom 2-Column Split: Upcoming Grants & Reservations */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              Najbliższe nabory grantowe (Polska i UE)
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('grants')}
+              className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+            >
+              Wszystkie granty
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {nearestGrants.map((g) => (
+              <div key={g.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{g.title}</p>
+                  <p className="text-xs text-slate-500 truncate">
+                    {g.agency} · {g.scope}
+                  </p>
+                </div>
+                <div className="text-right font-mono tabular-nums shrink-0">
+                  <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">{g.maxAmount}</p>
+                  <p className="text-xs text-slate-500">{g.deadline}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              Nadchodzące rezerwacje laboratoriów i sal
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('reservations')}
+              className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+            >
+              Harmonogram
+            </button>
+          </div>
+          {reservations.length === 0 ? (
+            <div className="p-6 text-sm text-slate-500">
+              Brak nadchodzących rezerwacji. Zarezerwuj salę, studio podcastowe lub aparaturę.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {reservations.map((r) => (
+                <div key={r.id} className="px-6 py-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{r.resourceName}</p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {r.circleName} · {r.purpose}
+                    </p>
+                  </div>
+                  <div className="text-right font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300 shrink-0">
+                    <p>{r.date}</p>
+                    <p>{r.startTime}–{r.endTime}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
