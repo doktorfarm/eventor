@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
+import { Segmented } from '../components/Segmented';
 import {
   Bar,
   BarChart,
@@ -56,37 +58,17 @@ export const AnalyticsGamificationModule: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            {t('Analityka Prowadzących i Słuchaczy oraz Grywalizacja')}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            {t('Statystyki odsłuchań i zaangażowania dla twórców naukowych, postępy słuchacza oraz ranking i odznaki społeczności akademickiej.')}
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
-          {[
-            { id: 'host', label: t('Analityka prowadzącego') },
-            { id: 'listener', label: t('Analityka słuchacza') },
-            { id: 'gamification', label: t('Grywalizacja i ranking') },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as 'host' | 'listener' | 'gamification')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-                activeTab === tab.id
-                  ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <PageHeader module="analytics-gamification" />
+      <Segmented
+        label={t('Widok')}
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { id: 'host', label: t('Analityka prowadzącego') },
+          { id: 'listener', label: t('Analityka słuchacza') },
+          { id: 'gamification', label: t('Grywalizacja i ranking') },
+        ]}
+      />
 
       {/* Host Analytics */}
       {activeTab === 'host' && (
@@ -115,7 +97,7 @@ export const AnalyticsGamificationModule: React.FC = () => {
           <div className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
             <div className="flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {t('Odsłuchania wg odcinków')}
               </h2>
             </div>
@@ -128,7 +110,7 @@ export const AnalyticsGamificationModule: React.FC = () => {
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#8390b3" />
                   <YAxis tick={{ fontSize: 12 }} stroke="#8390b3" />
                   <Tooltip />
-                  <Bar dataKey="odsluchania" name={t('Odsłuchania')} fill="#2b45e6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="odsluchania" name={t('Odsłuchania')} fill="#2b45e6" radius={[6, 6, 0, 0]} maxBarSize={56} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -192,7 +174,7 @@ export const AnalyticsGamificationModule: React.FC = () => {
 
           {/* Badges Grid */}
           <section className="space-y-4">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Award className="w-4 h-4 text-blue-700 dark:text-blue-400" />
               {t('Odznaki badawcze i społecznościowe')}
             </h2>
@@ -233,7 +215,7 @@ export const AnalyticsGamificationModule: React.FC = () => {
           <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
               <Trophy className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-              <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {t('Ranking aktywności naukowej uczelni')}
               </h2>
             </div>

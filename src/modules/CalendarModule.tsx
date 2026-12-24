@@ -1,32 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { ArrowRight, CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatDay, parseDate, resourceTitle } from '../components/Schedule';
+import { formatDay, parseDate } from '../components/Schedule';
 import { useAuth } from '../context/AuthContext';
-import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import { daysFromToday, isoDate, monthGrid } from '../lib/dates';
+import { EVENT_KINDS, eventsByDay, kindOf, type EventKind } from '../lib/events';
 import { listPodcasts, listProjects, listReservations } from '../lib/firestoreService';
 import { locale, t } from '../lib/i18n';
 import type { ModuleId, PodcastEpisode, ResearchProject, ResourceReservation } from '../types';
 
-type Kind = 'reservation' | 'grant' | 'project' | 'podcast';
-
-interface CalendarEvent {
-  id: string;
-  kind: Kind;
-  date: string;
-  time?: string;
-  title: string;
-  detail: string;
-}
-
-const KINDS: { id: Kind; tone: string; label: string; module: ModuleId }[] = [
-  { id: 'reservation', tone: 'tone0', label: 'Rezerwacje', module: 'reservations' },
-  { id: 'grant', tone: 'tone3', label: 'Terminy grantów', module: 'grants' },
-  { id: 'project', tone: 'tone2', label: 'Projekty', module: 'projects-budgets' },
-  { id: 'podcast', tone: 'tone1', label: 'Podcasty', module: 'podcasts' },
-];
-
-const kindOf = (id: Kind) => KINDS.find((k) => k.id === id)!;
 const VISIBLE_PER_DAY = 3;
 
 interface CalendarModuleProps {
@@ -39,7 +21,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({ onNavigate, onBo
   const today = daysFromToday(0);
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [hidden, setHidden] = useState<Kind[]>([]);
+  const [hidden, setHidden] = useState<EventKind[]>([]);
   const [reservations, setReservations] = useState<ResourceReservation[]>([]);
   const [projects, setProjects] = useState<ResearchProject[]>([]);
   const [podcasts, setPodcasts] = useState<PodcastEpisode[]>([]);
@@ -53,44 +35,10 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({ onNavigate, onBo
   }, [user?.uid, isAdmin]);
 
   const lang = locale();
-  const byDay = useMemo(() => {
-    const events: CalendarEvent[] = [
-      ...reservations.map((r) => ({
-        id: r.id,
-        kind: 'reservation' as const,
-        date: r.date,
-        time: `${r.startTime}–${r.endTime}`,
-        title: resourceTitle(r.resourceName),
-        detail: `${r.circleName}, ${r.purpose}`,
-      })),
-      ...POLISH_AND_EU_GRANTS.map((g) => ({
-        id: g.id,
-        kind: 'grant' as const,
-        date: g.deadline,
-        title: t(g.title),
-        detail: t('Koniec naboru, {0}', t(g.agency)),
-      })),
-      ...projects.flatMap((p) => [
-        { id: `${p.id}-start`, kind: 'project' as const, date: p.startDate, title: p.title, detail: t('Początek projektu') },
-        { id: `${p.id}-end`, kind: 'project' as const, date: p.endDate, title: p.title, detail: t('Koniec projektu') },
-      ]),
-      ...podcasts.map((p) => ({
-        id: p.id,
-        kind: 'podcast' as const,
-        date: p.scheduledDate,
-        title: p.title,
-        detail: p.guestName ? t('Nagranie, gość: {0}', p.guestName) : t('Nagranie'),
-      })),
-    ];
-    const map = new Map<string, CalendarEvent[]>();
-    for (const e of events) {
-      if (hidden.includes(e.kind)) continue;
-      map.set(e.date, [...(map.get(e.date) ?? []), e]);
-    }
-    // Timed entries in order, then the all-day ones.
-    map.forEach((list) => list.sort((a, b) => (a.time ?? '~').localeCompare(b.time ?? '~')));
-    return map;
-  }, [reservations, projects, podcasts, hidden, lang]);
+  const byDay = useMemo(
+    () => eventsByDay({ reservations, projects, podcasts }, hidden),
+    [reservations, projects, podcasts, hidden, lang]
+  );
 
   const days = monthGrid(month);
   const monthLabel = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(parseDate(`${month}-01`));
@@ -112,15 +60,10 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({ onNavigate, onBo
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{t('Kalendarz')}</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-          {t('Rezerwacje, terminy grantów, projekty i nagrania w jednym miejscu.')}
-        </p>
-      </div>
+      <PageHeader module="calendar" />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('Pokaż w kalendarzu')}>
-        {KINDS.map((k) => {
+        {EVENT_KINDS.map((k) => {
           const shown = !hidden.includes(k.id);
           return (
             <button

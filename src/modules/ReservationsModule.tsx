@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, MapPin } from 'lucide-react';
+import { PageHeader } from '../components/PageHeader';
+import { Segmented } from '../components/Segmented';
+import { MapPin } from 'lucide-react';
 import { DaySchedule, RoomPlate, resourceTitle } from '../components/Schedule';
 import { useAuth } from '../context/AuthContext';
 import { UNIVERSITY_RESOURCES } from '../data/academicCatalog';
@@ -28,7 +30,6 @@ export const ReservationsModule: React.FC<{ initialDate?: string }> = ({ initial
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [imgFailed, setImgFailed] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -109,57 +110,7 @@ export const ReservationsModule: React.FC<{ initialDate?: string }> = ({ initial
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-        <div className="lg:col-span-7 flex flex-col justify-center space-y-2">
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            {t('Rezerwacje Sal i Sprzętu Uniwersyteckiego')}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-            {t('Rezerwuj aule wykładowe, sale seminaryjne, studio podcastowe oraz aparaturę laboratoryjną z automatyczną weryfikacją kolizji terminów i powiadomieniami push.')}
-          </p>
-          <div className="pt-3 inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
-            {[
-              { id: 'all', label: t('Wszystkie zasoby') },
-              { id: 'room', label: t('Sale i laboratoria') },
-              { id: 'equipment', label: t('Aparatura i sprzęt') },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setResourceFilter(tab.id as 'all' | 'room' | 'equipment')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap ${
-                  resourceFilter === tab.id
-                    ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="lg:col-span-5 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[180px]">
-          {!imgFailed ? (
-            <img
-              src="/src/assets/images/lab_equipment_optic_1798108376592.jpg"
-              alt={t('Laboratorium optyki, fotoniki i robotyki dostępne do rezerwacji')}
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-300">
-              <Cpu className="w-8 h-8" />
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent p-4">
-            <p className="text-xs font-semibold text-white">
-              {t('Infrastruktura badawcza kampusu ·')}{' '}{UNIVERSITY_RESOURCES.length}{' '}{t('dostępnych zasobów')}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader module="reservations" />
 
       <DaySchedule
         reservations={reservations}
@@ -173,10 +124,20 @@ export const ReservationsModule: React.FC<{ initialDate?: string }> = ({ initial
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Catalog Selector */}
         <div className="lg:col-span-7 bg-white dark:bg-card rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-            <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="p-5 space-y-3 border-b border-slate-100 dark:border-slate-800">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
               {t('Katalog zasobów uczelnianych')}
             </h2>
+            <Segmented
+              label={t('Rodzaj zasobu')}
+              value={resourceFilter}
+              onChange={setResourceFilter}
+              options={[
+                { id: 'all', label: t('Wszystkie zasoby') },
+                { id: 'room', label: t('Sale i laboratoria') },
+                { id: 'equipment', label: t('Aparatura i sprzęt') },
+              ]}
+            />
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {visibleCatalog.map((item) => {
@@ -188,7 +149,7 @@ export const ReservationsModule: React.FC<{ initialDate?: string }> = ({ initial
                   onClick={() => setSelectedResource(item)}
                   className={`w-full text-left p-4 transition-colors space-y-1 ${
                     active
-                      ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                      ? 'bg-blue-100 dark:bg-slate-800'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                   }`}
                 >
@@ -219,7 +180,7 @@ export const ReservationsModule: React.FC<{ initialDate?: string }> = ({ initial
         >
           <div>
             <p className="text-xs text-slate-500 dark:text-slate-300">{t('Wybrany zasób do rezerwacji')}</p>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white mt-0.5">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
               {t(selectedResource.name)}
             </h2>
           </div>

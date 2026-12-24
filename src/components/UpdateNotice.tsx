@@ -6,7 +6,7 @@ export const UpdateNotice: React.FC = () => {
   useLang();
   const ready = useUpdateReady();
   return (
-    <div role="status" className="fixed inset-x-4 bottom-4 z-[60] flex justify-center pointer-events-none">
+    <div role="status" className="fixed inset-x-4 bottom-[calc(1rem+var(--tabs))] z-[60] flex justify-center pointer-events-none">
       {ready && (
         <div className="pointer-events-auto flex items-center gap-4 rounded-full bg-slate-900 dark:bg-blue-100 py-2 pl-5 pr-2 text-sm text-white dark:text-slate-900 shadow-lg">
           {t('Jest nowa wersja aplikacji.')}

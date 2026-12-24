@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
+import { Segmented } from '../components/Segmented';
 import { BookMarked, Check, Languages, Loader2 } from 'lucide-react';
 import { postAi } from '../lib/api';
 import { GRANT_KNOWLEDGE_BASE, LANGUAGE_FLASHCARDS } from '../data/academicCatalog';
@@ -34,50 +36,23 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            {t('Nauka Języków Obcych i Baza Wiedzy Grantowej')}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            {t('Akademicki lektor AI dla abstraktów i wystąpień w językach obcych oraz praktyczne szablony pisania wniosków NCN, MNiSW i Horyzont Europa.')}
-          </p>
-        </div>
-
-        <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
-          <button
-            type="button"
-            onClick={() => setActiveTab('languages')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-              activeTab === 'languages'
-                ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <Languages className="w-3.5 h-3.5" />
-            {t('Moduł języków obcych')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('grant-kb')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap ${
-              activeTab === 'grant-kb'
-                ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                : 'text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <BookMarked className="w-3.5 h-3.5" />
-            {t('Baza wiedzy grantowej')}
-          </button>
-        </div>
-      </div>
+      <PageHeader module="languages-kb" />
+      <Segmented
+        label={t('Widok')}
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { id: 'languages', label: t('Moduł języków obcych') },
+          { id: 'grant-kb', label: t('Baza wiedzy grantowej') },
+        ]}
+      />
 
       {activeTab === 'languages' ? (
         <div className="space-y-8">
           {/* AI Language Tutor */}
           <section className="bg-white dark:bg-card rounded-xl p-6 space-y-5">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              {t('Akademicki Lektor Językowy AI (Abstrakty, Granty, Konferencje)')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Lektor językowy AI')}
             </h2>
 
             {error && (
@@ -144,8 +119,8 @@ export const LanguagesAndGrantKBModule: React.FC = () => {
 
           {/* Interactive Academic Flashcards */}
           <section className="space-y-4">
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              {t('Fiszki zwrotów akademickich i grantowych (kliknij, aby sprawdzić tłumaczenie)')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Fiszki: kliknij, żeby zobaczyć tłumaczenie')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {LANGUAGE_FLASHCARDS.map((card) => {

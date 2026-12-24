@@ -61,7 +61,7 @@ export const StnMembersPanel: React.FC<StnMembersPanelProps> = ({ members, users
   return (
     <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 space-y-1">
-        <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
           {t('Członkowie STN (')}{members.length})
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">

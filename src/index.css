@@ -39,10 +39,27 @@
 
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-xl: 26px;
+  --radius-xl: 22px;
+
+  /* The small sizes carry most of the interface, so they stay readable. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
 }
 
 @layer base {
+  :root {
+    /* Height of the top bar and, on phones, of the bottom one. */
+    --bar: 4.5rem;
+    --tabs: calc(4rem + env(safe-area-inset-bottom));
+  }
+  @media (width >= 64rem) {
+    :root {
+      --tabs: 0rem;
+    }
+  }
+
   html {
     scroll-behavior: smooth;
   }
@@ -59,6 +76,15 @@
   h2 {
     font-stretch: 112%;
     letter-spacing: -0.015em;
+  }
+
+  /* Fields look the same in every module. `bare` opts out. */
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):not(.bare) {
+    min-height: 44px;
+  }
+  :is(input, select, textarea):not(.bare):focus-visible {
+    outline: 2px solid var(--color-blue-600);
+    outline-offset: 0;
   }
 
   button:not(:disabled), select, summary {
@@ -102,6 +128,75 @@
   .tone4 { --tone: #c21a66; }
   .tone5 { --tone: #586800; }
   .toneNone { --tone: #48546f; }
+
+  /* Coloured sign of a wing, with an icon or a room code on it. */
+  .sign {
+    display: grid;
+    place-items: center;
+    background: var(--tone);
+    color: #fff;
+  }
+
+  /* Menu: always on ink, so wing colours are lightened to stay readable. */
+  .menu-item {
+    color: var(--color-slate-300);
+  }
+  .menu-item svg {
+    color: color-mix(in srgb, var(--tone), #fff 52%);
+  }
+  .menu-item:hover {
+    background: var(--color-slate-800);
+    color: #fff;
+  }
+  .menu-item[aria-current='page'] {
+    background: #fff;
+    color: var(--color-slate-900);
+    font-weight: 650;
+  }
+  .menu-item[aria-current='page'] svg {
+    color: var(--tone);
+  }
+
+  .palette::backdrop {
+    background: rgb(12 18 38 / 0.6);
+  }
+
+  .meter {
+    height: 10px;
+    border-radius: 99px;
+    background: var(--color-slate-100);
+    overflow: hidden;
+  }
+  .dark .meter {
+    background: var(--color-slate-800);
+  }
+  .meter > span {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--tone, var(--color-blue-700));
+  }
+  .dark .meter > span {
+    background: color-mix(in srgb, var(--tone, var(--color-blue-700)), #fff 40%);
+  }
+
+  /* Calendar leaf: day over month. */
+  .leaf {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    flex: none;
+    width: 56px;
+    height: 58px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--tone) 12%, #fff);
+    color: var(--tone);
+    line-height: 1.1;
+  }
+  .dark .leaf {
+    background: color-mix(in srgb, var(--tone) 34%, var(--color-card));
+    color: #fff;
+  }
 
   .mark {
     background: var(--tone);

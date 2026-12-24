@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { BookOpen, Download, FlaskConical, Mic, Plus, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { createPublication, listPublications } from '../lib/firestoreService';
@@ -160,16 +161,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            {t('Badania i Publikacje Naukowe')}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            {t('Repozytorium manuskryptów, zbiorów danych i publikacji Open Access z konektorem BibTeX/JSON do podłączenia własnego systemu badawczego.')}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+      <PageHeader module="research-publications">
           <button
             type="button"
             onClick={() => onNavigate('workspace')}
@@ -203,8 +195,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
             <Plus className="w-3.5 h-3.5" />
             {t('Nowa publikacja')}
           </button>
-        </div>
-      </div>
+      </PageHeader>
 
       {importFeedback && (
         <div className="p-3.5 text-sm text-blue-900 dark:text-blue-200 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg">
@@ -219,8 +210,8 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
           className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
           <div>
-            <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              {t('Konektor zewnętrznego systemu badań i publikacji (BibTeX / JSON)')}
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {t('Import z BibTeX lub JSON')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               {t('Wklej wpis BibTeX lub tablicę JSON z Twojego systemu tworzenia badań, aby zsynchronizować dorobek z AkademiaOS, raportami dziekanatu i Studiem Podcastów AI.')}
@@ -258,7 +249,7 @@ export const ResearchPublicationsModule: React.FC<ResearchPublicationsModuleProp
           onSubmit={handleCreate}
           className="bg-white dark:bg-card rounded-xl p-6 space-y-4"
         >
-          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             {t('Dodaj badanie lub publikację')}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

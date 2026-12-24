@@ -72,7 +72,7 @@ export const MyCircleRole: React.FC<{
     <section className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">{t('Twoja rola w kole')}</h2>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t('Twoja rola w kole')}</h2>
           {mine ? (
             <p className="text-sm text-slate-700 dark:text-slate-200">
               {circleRoleLabel(mine.role)}, {mine.circleName}. <strong className="font-semibold">{state}</strong>
@@ -159,17 +159,17 @@ export const CircleRoleRequests: React.FC<{ circle: ScientificCircle; onChange: 
     }
   };
 
+  // The list of circles comes first until someone actually asks for a role.
+  if (requests.length === 0) return null;
+
   return (
     <section className="bg-white dark:bg-card rounded-xl p-6 space-y-4">
       <div className="space-y-1">
-        <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">{t('Role w kole {0}', circle.name)}</h2>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t('Role w kole {0}', circle.name)}</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {t('Rola w zarządzie daje dostęp do konta koła: strony, naboru i zgłoszeń.')}
         </p>
       </div>
-      {requests.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-300">{t('Nikt jeszcze nie poprosił o rolę w tym kole.')}</p>
-      ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {requests.map((r) => (
             <li key={r.userId} className="py-3 flex flex-wrap items-center justify-between gap-3">
@@ -190,7 +190,6 @@ export const CircleRoleRequests: React.FC<{ circle: ScientificCircle; onChange: 
             </li>
           ))}
         </ul>
-      )}
     </section>
   );
 };

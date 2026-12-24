@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Segmented } from '../components/Segmented';
+import { PageHeader } from '../components/PageHeader';
 import { ExternalLink, Globe, Plus, Search, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -180,15 +182,7 @@ export const CirclesModule: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-            {t('Koła Naukowe i Nabór Członków')}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            {t('Rejestr aktywnych kół naukowych uczelni, nadzór nad budżetem rocznym oraz obsługa zgłoszeń studenckich.')}
-          </p>
-        </div>
+      <PageHeader module="circles">
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
@@ -197,7 +191,7 @@ export const CirclesModule: React.FC = () => {
           <Plus className="w-4 h-4" />
           {showCreateForm ? t('Zamknij formularz') : t('Załóż konto koła')}
         </button>
-      </div>
+      </PageHeader>
 
       <MyCircleRole
         circles={circles}
@@ -220,7 +214,7 @@ export const CirclesModule: React.FC = () => {
           onSubmit={handleCreateCircle}
           className="bg-white dark:bg-card rounded-xl p-6 space-y-5"
         >
-          <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             {t('Nowe konto koła')}
           </h2>
           {!isAdmin && (
@@ -332,26 +326,16 @@ export const CirclesModule: React.FC = () => {
             className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-card text-slate-900 dark:text-slate-100"
           />
         </div>
-        <div className="inline-flex items-center gap-1 p-1 bg-white dark:bg-card ring-1 ring-slate-200 dark:ring-slate-800 rounded-full max-w-full shrink-0 overflow-x-auto self-start">
-          {[
+        <Segmented
+          label={t('Które koła pokazać')}
+          value={filterMode}
+          onChange={setFilterMode}
+          options={[
             { id: 'all', label: t('Wszystkie') },
             { id: 'open', label: t('Otwarty nabór') },
             { id: 'mine', label: t('Moje koła') },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilterMode(tab.id as 'all' | 'open' | 'mine')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap ${
-                filterMode === tab.id
-                  ? 'bg-slate-900 dark:bg-blue-100 text-white dark:text-slate-900'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       </div>
 
       {/* Circles Grid */}
@@ -368,7 +352,7 @@ export const CirclesModule: React.FC = () => {
             {t('Brak zarejestrowanych kół spełniających kryteria')}
           </h3>
           <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-            {t('Zarejestruj nowe koło naukowe lub załaduj zestaw startowy uczelni z Pulpitu Naukowca.')}
+            {t('Zarejestruj nowe koło naukowe lub załaduj zestaw startowy uczelni z pulpitu.')}
           </p>
         </div>
       ) : (
@@ -386,22 +370,23 @@ export const CirclesModule: React.FC = () => {
                 className="bg-white dark:bg-card rounded-xl p-6 flex flex-col justify-between gap-5"
               >
                 <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-xs text-slate-500 dark:text-slate-300">
-                        {circle.acronym} · {t(circle.faculty)}
-                      </p>
-                      <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white mt-0.5">
+                  <div className="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-3">
+                    <span className="sign tone0 h-14 min-w-14 max-w-28 px-2.5 rounded-lg shrink-0 text-lg font-bold" style={{ fontStretch: '75%' }}>
+                      {circle.acronym}
+                    </span>
+                    <div className="min-w-0 flex-1 basis-[55%] sm:basis-0">
+                      <h3 className="text-lg font-bold leading-snug text-slate-900 dark:text-white">
                         {circle.name}
                       </h3>
+                      <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{t(circle.faculty)}</p>
                     </div>
                     <span
-                      className={`text-xs font-medium whitespace-nowrap shrink-0 ${
+                      className={`order-last sm:order-none px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 ${
                         !approved
-                          ? 'text-amber-700 dark:text-amber-400'
+                          ? 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'
                           : circle.recruitmentOpen
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-slate-500 dark:text-slate-300'
+                          ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                       }`}
                     >
                       {!approved ? t('Czeka na zatwierdzenie') : circle.recruitmentOpen ? t('Nabór otwarty') : t('Nabór zamknięty')}
@@ -414,8 +399,7 @@ export const CirclesModule: React.FC = () => {
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-300 pt-1">
                     <span>{t('Opiekun:')}{' '}{circle.supervisor}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{circle.membersCount}{' '}{t('członków')}</span>
+                    <span>{circle.membersCount}{' '}{t('członków')}</span>
                   </div>
                 </div>
 
@@ -427,12 +411,7 @@ export const CirclesModule: React.FC = () => {
                         {circle.spentPln.toLocaleString(locale())} / {circle.annualBudgetPln.toLocaleString(locale())} PLN ({pct}%)
                       </span>
                     </div>
-                    <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-blue-700 dark:bg-blue-500 rounded-full"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
+                    <div className="meter tone0"><span style={{ width: `${pct}%` }} /></div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -491,7 +470,7 @@ export const CirclesModule: React.FC = () => {
           <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-300">{t('Moduł rekrutacji członków')}</p>
-              <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {selectedCircle.name} ({selectedCircle.acronym})
               </h2>
             </div>

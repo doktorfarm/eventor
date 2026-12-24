@@ -49,3 +49,8 @@ export function firstAmount(label: string): number | null {
   const match = /\d[\d\s]*/.exec(label);
   return match ? Number(match[0].replace(/\s/g, '')) : null;
 }
+
+/** Whole calendar days between two dates; negative when `iso` has passed. */
+export function daysUntil(iso: string, today = isoDate(new Date())): number {
+  return Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}

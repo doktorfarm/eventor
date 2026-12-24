@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { PageHeader } from '../components/PageHeader';
 import { ShieldAlert, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -101,8 +101,8 @@ export const AdminDashboard: React.FC = () => {
     return (
       <div className="bg-white dark:bg-card rounded-xl p-10 text-center space-y-3">
         <ShieldAlert className="w-8 h-8 text-amber-600 mx-auto" />
-        <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-          {t('Panel Administratora Dziekanatu wymaga uprawnień RBAC')}
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          {t('Ten panel jest tylko dla administratorów')}
         </h2>
         <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
           {t('Dostęp do zatwierdzania budżetów, zarządzania rolami użytkowników oraz audytu RODO mają wyłącznie zweryfikowani administratorzy dziekanatu.')}
@@ -115,50 +115,26 @@ export const AdminDashboard: React.FC = () => {
   const totalSpent = circles.reduce((s, c) => s + c.spentPln, 0);
   const pendingReports = reports.filter((r) => r.status !== 'approved');
 
-  const circleBudgetChart = circles.map((c) => ({
-    name: c.acronym,
-    przyznany: c.annualBudgetPln,
-    wydany: c.spentPln,
-  }));
-
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-          {t('Interaktywny Pulpit Administratora i Dziekanatu')}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">
-          {t('Centralny nadzór nad kołami naukowymi, realizacją budżetów, zatwierdzaniem sprawozdań, rolami RBAC oraz rejestrem zgodności RODO.')}
-        </p>
-      </div>
+      <PageHeader module="admin-dashboard" />
 
       {/* University KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Zarejestrowane koła / projekty')}</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-            {circles.length} / {projects.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Budżet kół (wydano / limit)')}</p>
-          <p className="font-mono text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">
-            {totalSpent.toLocaleString(locale())} / {totalAllocated.toLocaleString(locale())} PLN
-          </p>
-        </div>
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Raporty oczekujące na akceptację')}</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-            {pendingReports.length}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-card rounded-xl p-5 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-300">{t('Aktywne rezerwacje / zdarzenia RODO')}</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-            {reservations.length} / {auditLogs.length}
-          </p>
-        </div>
-      </div>
+      <dl className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-x-6 gap-y-5 bg-white dark:bg-card rounded-xl p-5 sm:p-6">
+        {([
+          [t('Koła'), circles.length],
+          [t('Projekty'), projects.length],
+          [t('Raporty do akceptacji'), pendingReports.length],
+          [t('Rezerwacje'), reservations.length],
+          [t('Zdarzenia RODO'), auditLogs.length],
+          [t('Zostało kołom'), `${(totalAllocated - totalSpent).toLocaleString(locale())} PLN`],
+        ] as const).map(([label, value]) => (
+          <div key={label} className="flex flex-col-reverse justify-end">
+            <dt className="text-sm leading-snug text-slate-600 dark:text-slate-300">{label}</dt>
+            <dd className="text-2xl font-bold tabular-nums whitespace-nowrap text-slate-900 dark:text-white">{value}</dd>
+          </div>
+        ))}
+      </dl>
 
       {loading ? (
         <div className="h-52 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-card animate-pulse" />
@@ -167,30 +143,35 @@ export const AdminDashboard: React.FC = () => {
           {/* Budget Chart + Pending Deanery Approvals */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl p-6 space-y-4">
-              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                {t('Wykonanie budżetów kół naukowych (PLN)')}
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                {t('Wydatki kół')}
               </h2>
-              {circleBudgetChart.length === 0 ? (
-                <p className="text-sm text-slate-500 dark:text-slate-300">{t('Brak danych budżetowych kół do wykresu.')}</p>
+              {circles.length === 0 ? (
+                <p className="text-sm text-slate-600 dark:text-slate-300">{t('Brak danych budżetowych kół do wykresu.')}</p>
               ) : (
-                <div className="h-56 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={circleBudgetChart}>
-                      <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#8390b3" />
-                      <YAxis tick={{ fontSize: 12 }} stroke="#8390b3" />
-                      <Tooltip />
-                      <Bar dataKey="przyznany" name={t('Budżet roczny')} fill="#b3c0ff" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="wydany" name={t('Wydatkowano')} fill="#2b45e6" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <ul className="space-y-4">
+                  {[...circles].sort((a, b) => b.annualBudgetPln - a.annualBudgetPln).map((c) => {
+                    const pct = c.annualBudgetPln > 0 ? Math.round((c.spentPln / c.annualBudgetPln) * 100) : 0;
+                    return (
+                      <li key={c.id}>
+                        <p className="flex flex-wrap justify-between gap-x-4 text-sm">
+                          <span className="font-semibold text-slate-900 dark:text-white">{c.acronym}</span>
+                          <span className="text-slate-600 dark:text-slate-300">
+                            {t('{0} z {1} PLN', c.spentPln.toLocaleString(locale()), c.annualBudgetPln.toLocaleString(locale()))}, {pct}%
+                          </span>
+                        </p>
+                        <div className="meter tone0 mt-1.5"><span style={{ width: `${Math.min(100, pct)}%` }} /></div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </section>
 
             <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  {t('Kolejka akceptacji raportów dziekanatu (')}{pendingReports.length})
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {t('Raporty do akceptacji (')}{pendingReports.length})
                 </h2>
               </div>
               {pendingReports.length === 0 ? (
@@ -229,8 +210,8 @@ export const AdminDashboard: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  {t('Statusy kół naukowych uczelni (')}{circles.length})
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {t('Statusy kół (')}{circles.length})
                 </h2>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -269,8 +250,8 @@ export const AdminDashboard: React.FC = () => {
             <section className="lg:col-span-6 bg-white dark:bg-card rounded-xl overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-                <h2 className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  {t('Zarządzanie rolami użytkowników RBAC (')}{users.length})
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {t('Użytkownicy i role (')}{users.length})
                 </h2>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
