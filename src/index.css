@@ -142,6 +142,86 @@
   }
 }
 
+/*
+ * Sign-in page. Objects rise out of the campus once, then hover; each layer
+ * moves on its own element so that the three transforms do not collide.
+ */
+@layer components {
+  .drift {
+    translate: calc(var(--px, 0) * var(--depth)) calc(var(--py, 0) * var(--depth));
+    transition: translate 0.5s ease-out;
+  }
+  .rise {
+    animation: rise 1.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+    animation-delay: calc(0.15s + var(--i) * 0.12s);
+  }
+  .bob {
+    rotate: var(--tilt);
+    animation: bob calc(7s + var(--i) * 0.9s) ease-in-out calc(var(--i) * -2.3s) infinite alternate;
+  }
+  .note {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 99px;
+    background: var(--tone);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 650;
+    animation: note 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) 1.5s backwards, bob-note 5s ease-in-out 2.1s infinite alternate;
+  }
+  .landing[data-paused='true'] :is(.bob, .note) {
+    animation-play-state: paused;
+  }
+
+  .people {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+  }
+  .people i {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color-slate-200);
+    transform: scale(0.45);
+    transition: transform 0.25s, background-color 0.25s;
+  }
+  .dark .people i {
+    background: var(--color-slate-700);
+  }
+  .people i[data-on='true'] {
+    background: var(--tone);
+    transform: none;
+  }
+  .dark .people i[data-on='true'] {
+    background: color-mix(in srgb, var(--tone), #fff 40%);
+  }
+
+  .range {
+    accent-color: var(--tone);
+    cursor: pointer;
+  }
+  .dark .range {
+    accent-color: color-mix(in srgb, var(--tone), #fff 40%);
+  }
+}
+
+@keyframes rise {
+  from { transform: translateY(45vh) scale(0.4); opacity: 0; }
+}
+@keyframes bob {
+  from { transform: translateY(-9px) rotate(-5deg); }
+  to { transform: translateY(11px) rotate(6deg); }
+}
+@keyframes note {
+  from { transform: scale(0.5); opacity: 0; }
+}
+@keyframes bob-note {
+  to { translate: 0 -8px; }
+}
+
 /* Mona Sans draws fixed-width digits like code; its normal ones fit better. */
 .tabular-nums {
   font-variant-numeric: normal;
@@ -151,5 +231,12 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  /* An endless animation this short would flicker, so these stop. */
+  .rise, .bob, .note {
+    animation: none !important;
   }
 }
