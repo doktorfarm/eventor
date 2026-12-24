@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { addStnMembers, removeStnMember } from '../lib/firestoreService';
+import { addStnMembers, removeStnMember, setStnListKeeper } from '../lib/firestoreService';
 import { t } from '../lib/i18n';
 import { parseMemberEmails } from '../lib/stnMembers';
 import type { StnMember, UserProfile } from '../types';
@@ -12,9 +12,9 @@ interface StnMembersPanelProps {
   onChange: () => Promise<void>;
 }
 
-/** The list that makes STN members administrators. Only chief admins can edit it. */
+/** The list that makes STN members administrators. Chief admins and the STN secretary edit it. */
 export const StnMembersPanel: React.FC<StnMembersPanelProps> = ({ members, users, onChange }) => {
-  const { user, isChiefAdmin } = useAuth();
+  const { user, isChiefAdmin, canEditStnList } = useAuth();
   const [text, setText] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -51,6 +51,13 @@ export const StnMembersPanel: React.FC<StnMembersPanelProps> = ({ members, users
     await onChange();
   };
 
+  const toggleKeeper = async (member: StnMember) => {
+    if (!user) return;
+    if (!member.keeper && !window.confirm(t('Pozwolić osobie {0} dodawać i usuwać członków STN? Każda dodana osoba zostaje administratorem.', member.email))) return;
+    await setStnListKeeper(user.uid, member, !member.keeper);
+    await onChange();
+  };
+
   return (
     <section className="bg-white dark:bg-card rounded-xl overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 space-y-1">
@@ -61,7 +68,7 @@ export const StnMembersPanel: React.FC<StnMembersPanelProps> = ({ members, users
           {t('Osoba z tej listy po zalogowaniu kontem Google z podanym adresem jest administratorem i może prowadzić własne badania. Nie widzi prywatnych danych innych osób, nie nadaje uprawnień i nie zatwierdza własnych faktur ani raportów.')}
         </p>
       </div>
-      {isChiefAdmin && (
+      {canEditStnList && (
         <form onSubmit={handleAdd} className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Adresy e-mail nowych członków')}</span>
@@ -96,9 +103,19 @@ export const StnMembersPanel: React.FC<StnMembersPanelProps> = ({ members, users
                   {m.uid
                     ? users.find((u) => u.id === m.uid)?.displayName ?? t('Konto połączone')
                     : t('Jeszcze bez logowania')}
+                  {m.keeper && ` · ${t('Sekretarz, prowadzi listę')}`}
                 </p>
               </div>
               {isChiefAdmin && (
+                <button
+                  type="button"
+                  onClick={() => void toggleKeeper(m)}
+                  className="ml-auto text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline shrink-0"
+                >
+                  {m.keeper ? t('Odbierz prowadzenie listy') : t('Ustaw jako sekretarza')}
+                </button>
+              )}
+              {(isChiefAdmin || (canEditStnList && !m.keeper)) && (
                 <button
                   type="button"
                   onClick={() => void handleRemove(m)}

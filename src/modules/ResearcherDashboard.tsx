@@ -21,7 +21,7 @@ interface ResearcherDashboardProps {
 }
 
 export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavigate }) => {
-  const { user, profile, privatePii, refreshProfile } = useAuth();
+  const { user, profile, privatePii, isAdmin, refreshProfile } = useAuth();
   const [counts, setCounts] = useState({ circles: 0, projects: 0, publications: 0, podcasts: 0 });
   const [projects, setProjects] = useState<ResearchProject[]>([]);
   const [reservations, setReservations] = useState<ResourceReservation[]>([]);
@@ -75,7 +75,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
     if (!user) return;
     setSeeding(true);
     try {
-      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || t('Badacz'));
+      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || t('Badacz'), isAdmin);
       await refreshProfile();
       await loadOverview();
     } finally {

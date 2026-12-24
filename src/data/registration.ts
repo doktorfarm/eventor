@@ -1,4 +1,4 @@
-import type { UserFunction } from '../types';
+import type { CircleRole, UserFunction } from '../types';
 import { t } from '../lib/i18n';
 
 export const GUMED_FACULTIES = [
@@ -14,7 +14,6 @@ export const GUMED_FACULTIES = [
 export const functionLabel = (value: UserFunction): string =>
   ({
     circle_member: t('Należę do koła naukowego'),
-    circle_board: t('Działam w zarządzie koła'),
     supervisor: t('Opiekuję się kołem'),
     stn: t('Działam w STN'),
     independent: t('Prowadzę badania poza kołem'),
@@ -22,17 +21,32 @@ export const functionLabel = (value: UserFunction): string =>
 
 export const functionHint = (value: UserFunction): string =>
   ({
-    circle_member: t('Zgłosisz się do naboru, zarezerwujesz salę i poprowadzisz własne badania.'),
-    circle_board: t('Założysz stronę koła, otworzysz nabór i przygotujesz raport roczny.'),
+    circle_member: t('Wybierasz koło i swoją rolę. Zaakceptuje ją przewodniczący.'),
     supervisor: t('Założysz konto pracownika i poprowadzisz własne projekty.'),
-    stn: t('Zostaniesz administratorem, gdy Twój adres znajdzie się na liście członków STN.'),
-    independent: t('Zaprojektujesz badanie, rozliczysz projekt i dodasz publikacje.'),
+    stn: t('Zostaniesz administratorem, gdy sekretarz STN doda Twój adres do listy członków.'),
+    independent: t('Zaprojektujesz badanie, znajdziesz grant i dodasz publikacje.'),
   })[value];
 
-export const USER_FUNCTIONS: UserFunction[] = ['circle_member', 'circle_board', 'supervisor', 'stn', 'independent'];
+export const USER_FUNCTIONS: UserFunction[] = ['circle_member', 'supervisor', 'stn', 'independent'];
 
 export const needsCircle = (value: UserFunction) =>
-  value === 'circle_member' || value === 'circle_board' || value === 'supervisor';
+  value === 'circle_member' || value === 'supervisor';
+
+export const CIRCLE_ROLES: CircleRole[] = ['member', 'vice', 'secretary', 'treasurer', 'chair'];
+
+export const circleRoleLabel = (value: CircleRole): string =>
+  ({
+    member: t('Członek koła'),
+    vice: t('Zastępca przewodniczącego'),
+    secretary: t('Sekretarz koła'),
+    treasurer: t('Skarbnik koła'),
+    chair: t('Przewodniczący koła'),
+  })[value];
+
+export const circleRoleHint = (value: CircleRole): string =>
+  value === 'chair'
+    ? t('Po rejestracji załóż konto koła. Zatwierdzi je administrator, a potem to Ty akceptujesz role w kole.')
+    : t('Rolę zaakceptuje przewodniczący koła.');
 
 /** Suggestions for the circle field, from the STN database (December 2026). Other names are fine too. */
 export const GUMED_CIRCLES = [

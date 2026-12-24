@@ -12,7 +12,7 @@ import {
   listProjects,
   listReservations,
   listStnMembers,
-  updateCircleStatusOrRecruitment,
+  setCircleStatus,
   updateUserRoleByAdmin,
 } from '../lib/firestoreService';
 import type {
@@ -88,6 +88,12 @@ export const AdminDashboard: React.FC = () => {
       return;
     }
     await updateUserRoleByAdmin(user.uid, target.id, role);
+    await loadAll();
+  };
+
+  const handleCircleStatus = async (circle: ScientificCircle, status: ScientificCircle['status']) => {
+    if (!user) return;
+    await setCircleStatus(user.uid, circle, status);
     await loadAll();
   };
 
@@ -228,26 +234,33 @@ export const AdminDashboard: React.FC = () => {
                 </h2>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {circles.map((c) => (
+                {[...circles].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')).map((c) => (
                   <div key={c.id} className="px-6 py-3.5 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{c.name}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-300">{c.acronym} · {c.membersCount}{' '}{t('członków')}</p>
                     </div>
-                    <select
-                      value={c.status}
-                      onChange={(e) =>
-                        void updateCircleStatusOrRecruitment(c.id, {
-                          status: e.target.value as ScientificCircle['status'],
-                        }).then(loadAll)
-                      }
-                      aria-label={t('Status koła {0}', c.acronym)}
-                      className="px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                    >
-                      <option value="active">{t('Aktywne')}</option>
-                      <option value="pending">{t('Oczekujące')}</option>
-                      <option value="archived">{t('Zarchiwizowane')}</option>
-                    </select>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {c.status === 'pending' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCircleStatus(c, 'active')}
+                          className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-full whitespace-nowrap"
+                        >
+                          {t('Zatwierdź konto')}
+                        </button>
+                      )}
+                      <select
+                        value={c.status}
+                        onChange={(e) => void handleCircleStatus(c, e.target.value as ScientificCircle['status'])}
+                        aria-label={t('Status koła {0}', c.acronym)}
+                        className="px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="active">{t('Aktywne')}</option>
+                        <option value="pending">{t('Oczekujące')}</option>
+                        <option value="archived">{t('Zarchiwizowane')}</option>
+                      </select>
+                    </div>
                   </div>
                 ))}
               </div>

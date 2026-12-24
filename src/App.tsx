@@ -32,6 +32,7 @@ import { RegistrationView } from './components/RegistrationView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
+import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
 import { t, useLang } from './lib/i18n';
 
@@ -43,6 +44,7 @@ const CirclesModule = lazy(() => import('./modules/CirclesModule').then((m) => (
 const DeaneryReportsModule = lazy(() => import('./modules/DeaneryReportsModule').then((m) => ({ default: m.DeaneryReportsModule })));
 const GrantsExplorerModule = lazy(() => import('./modules/GrantsExplorerModule').then((m) => ({ default: m.GrantsExplorerModule })));
 const LanguagesAndGrantKBModule = lazy(() => import('./modules/LanguagesAndGrantKBModule').then((m) => ({ default: m.LanguagesAndGrantKBModule })));
+const PublicCirclePage = lazy(() => import('./components/PublicCirclePage').then((m) => ({ default: m.PublicCirclePage })));
 const PodcastStudioModule = lazy(() => import('./modules/PodcastStudioModule').then((m) => ({ default: m.PodcastStudioModule })));
 const PresentationsModule = lazy(() => import('./modules/PresentationsModule').then((m) => ({ default: m.PresentationsModule })));
 const ProjectsBudgetsModule = lazy(() => import('./modules/ProjectsBudgetsModule').then((m) => ({ default: m.ProjectsBudgetsModule })));
@@ -118,7 +120,7 @@ const MODULE_TITLES: Record<ModuleId, string> = {
 
 /** The open module lives in the address, so Back, refresh and links work. */
 const moduleFromHash = (): ModuleId => {
-  const id = window.location.hash.slice(2);
+  const id = window.location.hash.slice(2).split('/')[0];
   return Object.hasOwn(MODULE_TITLES, id) ? (id as ModuleId) : 'researcher-dashboard';
 };
 
@@ -539,6 +541,18 @@ const WorkspaceShell: React.FC = () => {
 };
 
 export default function App() {
+  // The public page of a circle opens without an account.
+  const circleSlug = slugFromPath(window.location.pathname);
+  if (circleSlug) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <PublicCirclePage slug={circleSlug} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <AuthProvider>
