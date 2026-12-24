@@ -28,9 +28,11 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ErrorToast } from './components/ErrorToast';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { LoginView } from './components/LoginView';
+import { RegistrationView } from './components/RegistrationView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
+import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
 import { t, useLang } from './lib/i18n';
 
@@ -42,6 +44,7 @@ const CirclesModule = lazy(() => import('./modules/CirclesModule').then((m) => (
 const DeaneryReportsModule = lazy(() => import('./modules/DeaneryReportsModule').then((m) => ({ default: m.DeaneryReportsModule })));
 const GrantsExplorerModule = lazy(() => import('./modules/GrantsExplorerModule').then((m) => ({ default: m.GrantsExplorerModule })));
 const LanguagesAndGrantKBModule = lazy(() => import('./modules/LanguagesAndGrantKBModule').then((m) => ({ default: m.LanguagesAndGrantKBModule })));
+const PublicCirclePage = lazy(() => import('./components/PublicCirclePage').then((m) => ({ default: m.PublicCirclePage })));
 const PodcastStudioModule = lazy(() => import('./modules/PodcastStudioModule').then((m) => ({ default: m.PodcastStudioModule })));
 const PresentationsModule = lazy(() => import('./modules/PresentationsModule').then((m) => ({ default: m.PresentationsModule })));
 const ProjectsBudgetsModule = lazy(() => import('./modules/ProjectsBudgetsModule').then((m) => ({ default: m.ProjectsBudgetsModule })));
@@ -117,7 +120,7 @@ const MODULE_TITLES: Record<ModuleId, string> = {
 
 /** The open module lives in the address, so Back, refresh and links work. */
 const moduleFromHash = (): ModuleId => {
-  const id = window.location.hash.slice(2);
+  const id = window.location.hash.slice(2).split('/')[0];
   return Object.hasOwn(MODULE_TITLES, id) ? (id as ModuleId) : 'researcher-dashboard';
 };
 
@@ -132,10 +135,12 @@ const WorkspaceShell: React.FC = () => {
     notifications,
     unreadCount,
     login,
+    needsRegistration,
     logout,
     markNotificationRead,
   } = useAuth();
 
+  const [page, setPage] = useState(() => window.location.hash);
   const [requestedModule, setRequestedModule] = useState<ModuleId>(moduleFromHash);
   const activeModule = requestedModule === 'admin-dashboard' && !isAdmin ? 'researcher-dashboard' : requestedModule;
   // Once opened, the workspace stays loaded, so people return to the exact place they left.
@@ -162,7 +167,10 @@ const WorkspaceShell: React.FC = () => {
   }, [darkMode]);
 
   useEffect(() => {
-    const follow = () => setRequestedModule(moduleFromHash());
+    const follow = () => {
+      setPage(window.location.hash);
+      setRequestedModule(moduleFromHash());
+    };
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
@@ -187,10 +195,24 @@ const WorkspaceShell: React.FC = () => {
     );
   }
 
-  if (!user) {
+  if (needsRegistration || (!user && page === '#/rejestracja')) {
     return (
       <>
-        <LoginView onLogin={login} />
+        <RegistrationView />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  if (!user || page === '#/start') {
+    const signIn = async () => {
+      await login();
+      // The start page stays open for signed-in people, so leave it after signing in.
+      if (window.location.hash === '#/start') window.location.hash = '/researcher-dashboard';
+    };
+    return (
+      <>
+        <LoginView onLogin={signIn} signedIn={Boolean(user)} />
         <OfflineIndicator />
       </>
     );
@@ -290,14 +312,14 @@ const WorkspaceShell: React.FC = () => {
         }`}
       >
         <div className="h-20 px-5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
+          <a href="#/start" title={t('Strona główna')} className="flex items-center gap-2.5 rounded-lg">
             <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0">
               <GraduationCap className="w-5 h-5" />
             </span>
             <span className="font-display text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               AkademiaOS
             </span>
-          </div>
+          </a>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
@@ -389,7 +411,7 @@ const WorkspaceShell: React.FC = () => {
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-slate-400 hidden sm:inline whitespace-nowrap">AkademiaOS</span>
+              <a href="#/start" className="text-slate-500 dark:text-slate-300 hover:underline hidden sm:inline whitespace-nowrap">AkademiaOS</a>
               <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">/</span>
               <span className="font-display font-semibold text-slate-900 dark:text-white truncate">
                 {t(MODULE_TITLES[activeModule])}
@@ -519,6 +541,18 @@ const WorkspaceShell: React.FC = () => {
 };
 
 export default function App() {
+  // The public page of a circle opens without an account.
+  const circleSlug = slugFromPath(window.location.pathname);
+  if (circleSlug) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <PublicCirclePage slug={circleSlug} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <AuthProvider>

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   collection,
@@ -11,6 +11,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -21,7 +22,8 @@ import {
   signInWithGoogleSSO,
   signOutUniversity,
 } from '../lib/firebase';
-import type { PushNotification, UserPrivatePII, UserProfile } from '../types';
+import { newCircleRole } from '../lib/firestoreService';
+import type { PushNotification, Registration, UserPrivatePII, UserProfile } from '../types';
 
 interface AuthContextValue {
   user: User | null;
@@ -32,15 +34,36 @@ interface AuthContextValue {
   isAdmin: boolean;
   /** Also gives out admin rights and edits the STN member list. */
   isChiefAdmin: boolean;
+  /** Chief admins and the STN secretary edit the STN member list. */
+  canEditStnList: boolean;
   /** Whether this person may approve or reject something this owner submitted. */
   canDecideFor: (ownerId: string) => boolean;
   notifications: PushNotification[];
   unreadCount: number;
   login: () => Promise<void>;
+  /** Signed in with Google, but the registration form was not sent yet. */
+  needsRegistration: boolean;
+  /** Creates the account, signing in with Google first when needed. */
+  register: (data: Registration) => Promise<void>;
+  /** The last form that was not saved, so nothing has to be typed twice. */
+  registrationDraft: Registration | null;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
 }
+
+const newPii = (user: User, consent: boolean) => ({
+  uid: user.uid,
+  email: (user.email || 'student@uczelnia.edu.pl').slice(0, 180),
+  // RODO: consent must be given by the person, never ticked in advance.
+  rodoConsentProcessing: consent,
+  rodoConsentNotifications: false,
+  rodoConsentAnalytics: false,
+  pushEnabled: false,
+  preferredLanguage: 'pl',
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+});
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -50,7 +73,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [privatePii, setPrivatePii] = useState<UserPrivatePII | null>(null);
   const [isChiefAdmin, setIsChiefAdmin] = useState(false);
+  const [isListKeeper, setIsListKeeper] = useState(false);
   const [isStnMember, setIsStnMember] = useState(false);
+  const [needsRegistration, setNeedsRegistration] = useState(false);
+  const draftRef = useRef<Registration | null>(null);
   const [notifications, setNotifications] = useState<PushNotification[]>([]);
 
   const ensureUserDocuments = async (firebaseUser: User) => {
@@ -70,11 +96,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsChiefAdmin(adminFlag);
 
     let stnFlag = false;
+    let keeperFlag = false;
     if (firebaseUser.email && firebaseUser.emailVerified) {
       const memberRef = doc(db, 'stnMembers', firebaseUser.email.toLowerCase());
       try {
         const member = await getDoc(memberRef);
         stnFlag = member.exists();
+        keeperFlag = member.data()?.keeper === true;
         // Links the account to the list entry. Admin rights do not depend on it.
         if (stnFlag && member.data()?.uid !== uid) await updateDoc(memberRef, { uid });
       } catch (err) {
@@ -82,25 +110,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
     setIsStnMember(stnFlag);
+    setIsListKeeper(keeperFlag);
 
     const profileRef = doc(db, 'users', uid);
     try {
       const profileSnap = await getDoc(profileRef);
       if (!profileSnap.exists()) {
-        const defaultRole = adminFlag ? 'admin' : 'researcher';
-        await setDoc(profileRef, {
+        // Stays on until the account is saved, so a failed save returns to the form.
+        setNeedsRegistration(true);
+        const draft = draftRef.current;
+        if (!draft) {
+          // First sign-in without the form: ask for it instead of inventing a profile.
+          setProfile(null);
+          setPrivatePii(null);
+          return;
+        }
+        const { circleRole, ...details } = draft;
+        const batch = writeBatch(db);
+        batch.set(profileRef, {
+          ...details,
           uid,
-          displayName: (firebaseUser.displayName || 'Użytkownik Akademicki').slice(0, 100),
-          faculty: 'Wydział Elektroniki i Technik Informacyjnych',
-          department: 'Katedra Systemów Inteligentnych',
-          role: defaultRole,
+          role: adminFlag ? 'admin' : draft.userFunction === 'supervisor' ? 'researcher' : 'student',
           xp: 120,
           level: 1,
           badgesCount: 1,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        // The form cannot be sent without this consent; the others stay off.
+        batch.set(doc(db, 'users', uid, 'private', 'pii'), newPii(firebaseUser, true));
+        if (circleRole) {
+          batch.set(
+            doc(db, 'circleRoles', uid),
+            newCircleRole(uid, { userName: draft.displayName, faculty: draft.faculty, circleName: draft.circleName, role: circleRole })
+          );
+        }
+        await batch.commit();
       }
+      draftRef.current = null;
+      setNeedsRegistration(false);
       const updatedProfileSnap = await getDoc(profileRef);
       if (updatedProfileSnap.exists()) {
         setProfile({
@@ -116,18 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const piiSnap = await getDoc(piiRef);
       if (!piiSnap.exists()) {
-        await setDoc(piiRef, {
-          uid,
-          email: (firebaseUser.email || 'student@uczelnia.edu.pl').slice(0, 180),
-          // RODO: consent must be given by the person, never ticked in advance.
-          rodoConsentProcessing: false,
-          rodoConsentNotifications: false,
-          rodoConsentAnalytics: false,
-          pushEnabled: false,
-          preferredLanguage: 'pl',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        await setDoc(piiRef, newPii(firebaseUser, false));
       }
       const updatedPiiSnap = await getDoc(piiRef);
       if (updatedPiiSnap.exists()) {
@@ -148,8 +185,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setProfile(null);
         setPrivatePii(null);
+        setNeedsRegistration(false);
         setIsChiefAdmin(false);
         setIsStnMember(false);
+        setIsListKeeper(false);
         setNotifications([]);
         setAuthReady(true);
       }
@@ -187,7 +226,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const login = async () => {
+    draftRef.current = null;
     await signInWithGoogleSSO();
+  };
+
+  const register = async (data: Registration) => {
+    draftRef.current = data;
+    if (user) await ensureUserDocuments(user);
+    else await signInWithGoogleSSO();
   };
 
   const logout = async () => {
@@ -216,10 +262,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         privatePii,
         isAdmin,
         isChiefAdmin,
+        canEditStnList: isChiefAdmin || isListKeeper,
         canDecideFor,
         notifications,
         unreadCount,
         login,
+        needsRegistration,
+        register,
+        registrationDraft: draftRef.current,
         logout,
         refreshProfile,
         markNotificationRead,

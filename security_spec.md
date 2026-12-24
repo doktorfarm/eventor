@@ -9,6 +9,8 @@
    - `/projects/{projectId}/expenses/{expenseId}` requires `/projects/{projectId}` to exist and caller to be the project owner or an admin.
 4. **Terminal State Locking**: Once a `DeaneryReport` reaches `status == 'approved'`, a `ResearchProject` reaches `status == 'completed'`, or a `ResourceReservation` reaches `status == 'cancelled'`, non-admin users cannot modify it.
 5. **Temporal Integrity & Immutability**: `createdAt` and `updatedAt` must equal `request.time` on create; `createdAt` and `ownerId`/`userId` are immutable on update.
+6. **Circle Accounts**: A new circle starts as `pending`; only an admin makes it `active`. The owner names board members (`managerIds`), who can edit the page and handle recruitment but cannot change budgets, status or `managerIds`.
+7. **Public Circle Pages**: `/circlePages/{slug}` is the only data readable without signing in, and only while its circle is `active`, has `pagePublished == true` and points to that `slug`. The collection cannot be listed. Page text is always rendered as text; links are limited to `http(s)`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Must All Return PERMISSION_DENIED)
 1. **Privilege Escalation**: Create `/users/u1` with `{ role: "admin", ... }`.
@@ -25,3 +27,11 @@
 12. **Audit Log Tampering**: Non-admin user attempts `update` or `delete` on `/auditLogs/log1`.
 13. **Self-Listing**: Signed-in user creates `/stnMembers/<own e-mail>`, or an STN member adds someone else.
 14. **STN Self-Approval**: STN member sets their own expense or report to `status: "approved"`.
+15. **Rights by Declaration**: User registers with `userFunction: "stn"` or `"circle_member"` and then lists other people's `/projects`. The declared function must never appear in a permission check.
+- **Self-Approved Circle**: Non-admin creates `/circles/c1` with `status: "active"`, or its owner changes `pending` to `active`.
+- **Board Takeover**: Board member adds themselves or others to `managerIds`, or changes the budget.
+- **Page Hijack**: Owner of circle A overwrites `/circlePages/<slug of circle B>` or points `pageSlug` at it.
+- **Draft Leak**: Visitor without an account reads a page that is unpublished or belongs to a pending or archived circle.
+- **Self-Accepted Circle Role**: User sets their own `/circleRoles/<uid>` to `accepted`, or accepts someone for a circle they do not chair, that is not approved, or that the person did not name.
+- **Chair by Declaration**: User asks for the role `chair`. Nobody can accept it: the chair is the owner of a circle account that an administrator approved.
+- **List Keeper Escalation**: STN secretary (`keeper`) makes another keeper, removes one, or adds someone to `/admins`.
