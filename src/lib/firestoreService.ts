@@ -31,6 +31,7 @@ import type {
   ResearchProject,
   ResourceReservation,
   ScientificCircle,
+  StnMember,
   UserPrivatePII,
   UserProfile,
 } from '../types';
@@ -825,6 +826,59 @@ export async function listAdminIds(): Promise<string[]> {
   }
 }
 
+// --- STN member list: everyone on it is an administrator ---
+export async function listStnMembers(): Promise<StnMember[]> {
+  const path = 'stnMembers';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(500)));
+    return snap.docs
+      .map((d) => d.data() as StnMember)
+      .sort((a, b) => a.email.localeCompare(b.email));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+/** `emails` must be new to the list; the rules refuse to overwrite an entry. */
+export async function addStnMembers(actorId: string, emails: string[]) {
+  const path = 'stnMembers';
+  try {
+    const batch = writeBatch(db);
+    for (const email of emails) {
+      batch.set(doc(db, 'stnMembers', email), { email, addedBy: actorId, createdAt: serverTimestamp() });
+    }
+    batch.set(doc(collection(db, 'auditLogs')), {
+      actorId,
+      action: 'STN_MEMBERS_ADDED',
+      resourceType: 'stnMembers',
+      details: `Dodano do listy członków STN: ${emails.length}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function removeStnMember(actorId: string, member: StnMember) {
+  const path = 'stnMembers';
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'stnMembers', member.email));
+    // The log keeps the account id, not the e-mail address.
+    batch.set(doc(collection(db, 'auditLogs')), {
+      actorId,
+      action: 'STN_MEMBER_REMOVED',
+      resourceType: 'stnMembers',
+      details: `Usunięto z listy członków STN: ${member.uid ?? 'osoba bez konta'}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 /**
  * Admin rights come from `/admins/{uid}`; the role on the profile is only a
  * label. One batch keeps the two in step and leaves a trace in the audit log.
@@ -884,12 +938,13 @@ export async function updatePrivateRodoAndSSO(
   }
 }
 
-export async function anonymizeAndEraseUserData(uid: string) {
+export async function anonymizeAndEraseUserData(uid: string, email?: string | null) {
   const path = `users/${uid}`;
   try {
     await recordAuditLog(uid, 'RODO_ERASURE_REQUEST', 'users', 'Użytkownik zażądał usunięcia danych osobowych (Art. 17 RODO).');
     await deleteDoc(doc(db, 'users', uid, 'private', 'pii'));
     await deleteDoc(doc(db, 'users', uid));
+    if (email) await deleteDoc(doc(db, 'stnMembers', email.toLowerCase()));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
