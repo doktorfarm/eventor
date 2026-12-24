@@ -20,6 +20,17 @@ export type ModuleId =
 
 export type UserRole = 'student' | 'researcher' | 'admin';
 
+/** What a person said they do when registering. It never grants rights. */
+export type UserFunction = 'circle_member' | 'circle_board' | 'supervisor' | 'stn' | 'independent';
+
+export interface Registration {
+  displayName: string;
+  faculty: string;
+  department: string;
+  userFunction: UserFunction;
+  circleName: string;
+}
+
 export interface UserProfile {
   id: string;
   uid: string;
@@ -28,6 +39,8 @@ export interface UserProfile {
   faculty: string;
   department?: string;
   role: UserRole;
+  userFunction?: UserFunction;
+  circleName?: string;
   xp: number;
   level: number;
   badgesCount: number;

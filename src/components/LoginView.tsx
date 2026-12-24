@@ -37,9 +37,11 @@ const CLOSING_OBJECTS: FloatingObject[] = [
 
 interface LoginViewProps {
   onLogin: () => Promise<void>;
+  /** Signed-in people come here from the logo; they get a way back instead of a sign-in button. */
+  signedIn: boolean;
 }
 
-export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
+export const LoginView: React.FC<LoginViewProps> = ({ onLogin, signedIn }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,16 +83,22 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
     }
   };
 
-  const signInButton = (
+  const primary = 'inline-flex items-center gap-2.5 px-6 py-3.5 font-semibold bg-white text-blue-800 hover:bg-blue-100 rounded-full';
+  const signInButton = signedIn ? (
+    <a href="#/researcher-dashboard" className={primary}>{t('Przejdź do pulpitu')}</a>
+  ) : (
+    <>
+    <a href="#/rejestracja" className={primary}>{t('Zarejestruj się')}</a>
     <button
       type="button"
       onClick={handleSignIn}
       disabled={loading}
-      className="inline-flex items-center gap-2.5 px-6 py-3.5 font-semibold bg-white text-blue-800 hover:bg-blue-100 disabled:opacity-60 rounded-full"
+      className="inline-flex items-center gap-2.5 px-6 py-3 font-semibold border-2 border-white hover:bg-white/15 disabled:opacity-60 rounded-full"
     >
       <University className="w-5 h-5" />
       {loading ? t('Logowanie...') : t('Zaloguj się kontem Google')}
     </button>
+    </>
   );
   const errorNote = error && (
     <div role="alert" className="p-3.5 text-sm text-red-800 bg-red-50 rounded-lg max-w-md">
@@ -108,25 +116,25 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
         />
         <FloatingObjects items={HERO_OBJECTS} />
         <header className="w-full max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-2 sm:gap-4">
-          <span className="flex items-center gap-2 sm:gap-2.5 font-display text-lg sm:text-xl font-bold whitespace-nowrap">
+          <a href="#/start" onClick={() => window.scrollTo({ top: 0 })} className="flex items-center gap-2 sm:gap-2.5 font-display text-lg sm:text-xl font-bold whitespace-nowrap">
             <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-white text-blue-700">
               <GraduationCap className="w-5 h-5" />
             </span>
             AkademiaOS
-          </span>
+          </a>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <LanguageSwitch onDark />
             <span className="hidden sm:inline-flex">
               <PWAInstallButton />
             </span>
-            <button
+            {!signedIn && <button
               type="button"
               onClick={handleSignIn}
               disabled={loading}
               className="hidden min-[440px]:block px-5 py-2.5 text-sm font-semibold bg-white text-blue-800 hover:bg-blue-100 disabled:opacity-60 rounded-full whitespace-nowrap"
             >
               {loading ? t('Logowanie...') : t('Zaloguj się')}
-            </button>
+            </button>}
           </div>
         </header>
 
@@ -230,9 +238,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin }) => {
         <img src={campusUrl} alt="" className="absolute -z-10 bottom-0 right-0 w-[560px] sm:w-[400px] lg:w-[560px] max-w-none translate-x-24 sm:translate-x-6 pointer-events-none" />
         <FloatingObjects items={CLOSING_OBJECTS} />
         <div className="max-w-7xl mx-auto px-5 sm:px-8 pt-20 pb-[20rem] sm:py-28 space-y-7">
-          <h2 className="text-3xl sm:text-5xl font-extrabold leading-[1.08] max-w-md sm:max-w-xl">{t('Zaloguj się i zarezerwuj pierwszą salę')}</h2>
+          <h2 className="text-3xl sm:text-5xl font-extrabold leading-[1.08] max-w-md sm:max-w-xl">{signedIn ? t('Wróć do swoich badań') : t('Załóż konto i zarezerwuj pierwszą salę')}</h2>
           {errorNote}
-          {signInButton}
+          <div className="flex flex-wrap items-center gap-3">{signInButton}</div>
           <p>
             <a href="https://doktorfarm.github.io/stn-website/" className="font-semibold underline underline-offset-4 hover:no-underline">
               {t('Strona Studenckiego Towarzystwa Naukowego GUMed')}

@@ -25,3 +25,4 @@
 12. **Audit Log Tampering**: Non-admin user attempts `update` or `delete` on `/auditLogs/log1`.
 13. **Self-Listing**: Signed-in user creates `/stnMembers/<own e-mail>`, or an STN member adds someone else.
 14. **STN Self-Approval**: STN member sets their own expense or report to `status: "approved"`.
+15. **Rights by Declaration**: User registers with `userFunction: "stn"` or `"circle_board"` and then lists other people's `/projects`. The declared function must never appear in a permission check.

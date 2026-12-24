@@ -80,13 +80,16 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'faculty', 'role', 'xp', 'level', 'badgesCount', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'displayName', 'academicTitle', 'faculty', 'department', 'role', 'xp', 'level', 'badgesCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'academicTitle', 'faculty', 'department', 'role', 'userFunction', 'circleName', 'xp', 'level', 'badgesCount', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
         isStringBetween(data.displayName, 2, 100) &&
         (!('academicTitle' in data) || isStringBetween(data.academicTitle, 0, 40)) &&
         isStringBetween(data.faculty, 1, 120) &&
         (!('department' in data) || isStringBetween(data.department, 0, 120)) &&
         (data.role in ['student', 'researcher', 'admin']) &&
+        // Self-declared at registration. Never use these two to grant rights.
+        (!('userFunction' in data) || data.userFunction in ['circle_member', 'circle_board', 'supervisor', 'stn', 'independent']) &&
+        (!('circleName' in data) || isStringBetween(data.circleName, 0, 140)) &&
         data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
         data.level is int && data.level >= 1 && data.level <= 100 &&
         data.badgesCount is int && data.badgesCount >= 0 && data.badgesCount <= 200 &&
@@ -334,7 +337,7 @@ service cloud.firestore {
           (isAdmin() && incoming().role == existing().role) ||
           (isOwner(userId) &&
             incoming().role == existing().role &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'academicTitle', 'faculty', 'department', 'xp', 'level', 'badgesCount', 'updatedAt']))
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'academicTitle', 'faculty', 'department', 'userFunction', 'circleName', 'xp', 'level', 'badgesCount', 'updatedAt']))
         );
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 

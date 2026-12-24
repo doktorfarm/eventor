@@ -798,13 +798,13 @@ export async function approveDeaneryReport(reportId: string) {
 }
 
 // --- Users, Gamification & RODO ---
-export async function listLeaderboardUsers(): Promise<UserProfile[]> {
+export async function listLeaderboardUsers(max = 30): Promise<UserProfile[]> {
   const path = 'users';
   try {
     const q = query(
       collection(db, path),
       where('role', 'in', ['student', 'researcher', 'admin']),
-      limit(30)
+      limit(max)
     );
     const snap = await getDocs(q);
     return snap.docs

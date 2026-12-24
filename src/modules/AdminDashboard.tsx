@@ -25,6 +25,7 @@ import type {
   UserProfile,
 } from '../types';
 import { locale, t } from '../lib/i18n';
+import { functionLabel } from '../data/registration';
 import { StnMembersPanel } from './StnMembersPanel';
 
 export const AdminDashboard: React.FC = () => {
@@ -48,7 +49,7 @@ export const AdminDashboard: React.FC = () => {
         listProjects(user.uid, isAdmin),
         listDeaneryReports(user.uid, isAdmin),
         listReservations(),
-        listLeaderboardUsers(),
+        listLeaderboardUsers(300),
         listAuditLogs(user.uid, isAdmin),
         isAdmin ? listAdminIds() : Promise.resolve([]),
         isAdmin ? listStnMembers() : Promise.resolve([]),
@@ -265,6 +266,11 @@ export const AdminDashboard: React.FC = () => {
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">{u.displayName}</p>
                       <p className="text-xs text-slate-500 dark:text-slate-300 truncate">{t(u.faculty)}</p>
+                      {u.userFunction && (
+                        <p className="text-xs text-slate-500 dark:text-slate-300">
+                          {t('Deklaracja:')}{' '}{functionLabel(u.userFunction)}{u.circleName && ` (${u.circleName})`}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
                       {stnMembers.some((m) => m.uid === u.id) && (
