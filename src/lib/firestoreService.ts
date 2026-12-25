@@ -2,6 +2,7 @@ import {
   addDoc,
   arrayRemove,
   arrayUnion,
+  Bytes,
   collection,
   deleteDoc,
   doc,
@@ -19,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import { POLISH_AND_EU_GRANTS } from '../data/academicCatalog';
 import { circleFacts, readPage } from './circlePage';
+import { FILE_PART_BYTES, FILE_PARTS, FILE_SLOTS, newProfilePage, partsOf, readProfilePage } from './profilePage';
 import { daysFromToday, isGrantOpen, isoDate, sortGrants } from './dates';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
@@ -31,6 +33,9 @@ import type {
   PodcastEpisode,
   PodcastSubscription,
   PresentationDeck,
+  ProfileFile,
+  ProfilePage,
+  ProfileSlot,
   ProjectExpense,
   Publication,
   PushNotification,
@@ -408,6 +413,121 @@ export async function updateOwnProfile(uid: string, details: Pick<UserProfile, '
     await updateDoc(doc(db, 'users', uid), { ...details, updatedAt: serverTimestamp() });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+  }
+}
+
+// --- What people say about themselves ---
+
+/** Null also when the profile exists but is private: the rules do not tell the two apart. */
+export async function getProfilePage(uid: string): Promise<ProfilePage | null> {
+  try {
+    const snap = await getDoc(doc(db, 'profilePages', uid));
+    return snap.exists() ? readProfilePage(uid, snap.data()) : null;
+  } catch (err) {
+    if ((err as { code?: string }).code === 'permission-denied') return null;
+    handleFirestoreError(err, OperationType.GET, `profilePages/${uid}`);
+  }
+}
+
+/** Saves everything but the files, which are saved as soon as they are chosen. */
+export async function saveProfilePage({ uid, files: _files, ...content }: ProfilePage) {
+  const ref = doc(db, 'profilePages', uid);
+  try {
+    if ((await getDoc(ref)).exists()) await updateDoc(ref, { ...content, updatedAt: serverTimestamp() });
+    else await setDoc(ref, { ...content, files: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `profilePages/${uid}`);
+  }
+}
+
+const partRef = (uid: string, slot: ProfileSlot, part: number) => doc(db, 'profilePages', uid, 'parts', `${slot}-${part}`);
+
+/** Puts a PDF in its slot, or empties the slot. Returns the files the profile has afterwards. */
+export async function setProfileFile(uid: string, slot: ProfileSlot, file: { name: string; bytes: Uint8Array } | null): Promise<ProfileFile[]> {
+  const ref = doc(db, 'profilePages', uid);
+  try {
+    const snap = await getDoc(ref);
+    const others = (snap.exists() ? readProfilePage(uid, snap.data()).files : []).filter((f) => f.slot !== slot);
+    const files = file ? [...others, { slot, name: clip(file.name, 120), size: file.bytes.length }] : others;
+    const batch = writeBatch(db);
+    if (snap.exists()) {
+      batch.update(ref, { files, updatedAt: serverTimestamp() });
+    } else {
+      const { uid: _uid, ...empty } = newProfilePage(uid);
+      batch.set(ref, { ...empty, files, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+    for (let part = 0; part < FILE_PARTS; part++) {
+      const bytes = file?.bytes.slice(part * FILE_PART_BYTES, (part + 1) * FILE_PART_BYTES);
+      if (bytes?.length) batch.set(partRef(uid, slot, part), { data: Bytes.fromUint8Array(bytes) });
+      else batch.delete(partRef(uid, slot, part));
+    }
+    await batch.commit();
+    return files;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `profilePages/${uid}/parts/${slot}`);
+  }
+}
+
+export async function getProfileFile(uid: string, file: ProfileFile): Promise<Blob> {
+  try {
+    const parts = await Promise.all(
+      Array.from({ length: partsOf(file.size) }, (_, part) => getDoc(partRef(uid, file.slot, part)))
+    );
+    const blob = new Blob(
+      parts.map((p) => new Uint8Array((p.data()?.data as Bytes | undefined)?.toUint8Array() ?? [])),
+      // Always a PDF, whatever was stored, so that it can never open as a web page.
+      { type: 'application/pdf' }
+    );
+    if (blob.size !== file.size) throw new Error('Incomplete file');
+    return blob;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `profilePages/${uid}/parts/${file.slot}`);
+  }
+}
+
+export interface Person {
+  user: UserProfile;
+  page: ProfilePage;
+}
+
+const withUser = async (page: ProfilePage): Promise<Person | null> => {
+  const snap = await getDoc(doc(db, 'users', page.uid));
+  return snap.exists() ? { page, user: { id: snap.id, ...(snap.data() as Omit<UserProfile, 'id'>) } } : null;
+};
+
+/** People who show their profile to others. */
+export async function listPeople(): Promise<Person[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'profilePages'), where('visibility', '==', 'members'), limit(100)));
+    const people = await Promise.all(snap.docs.map((d) => withUser(readProfilePage(d.id, d.data()))));
+    return people
+      .filter((p) => p !== null)
+      .sort((a, b) => a.user.displayName.localeCompare(b.user.displayName, 'pl'));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'profilePages');
+  }
+}
+
+export async function getPerson(uid: string): Promise<Person | null> {
+  const page = await getProfilePage(uid);
+  try {
+    return page && (await withUser(page));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+  }
+}
+
+/** Published works a person added in "Badania i publikacje". */
+export async function listPublishedBy(uid: string): Promise<Publication[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'publications'), where('ownerId', '==', uid), where('status', '==', 'published'), limit(20))
+    );
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<Publication, 'id'>) }))
+      .sort((a, b) => b.year - a.year);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'publications');
   }
 }
 
@@ -1238,6 +1358,10 @@ export async function anonymizeAndEraseUserData(uid: string, email?: string | nu
   const path = `users/${uid}`;
   try {
     await recordAuditLog(uid, 'RODO_ERASURE_REQUEST', 'users', 'Użytkownik zażądał usunięcia danych osobowych (Art. 17 RODO).');
+    const profile = writeBatch(db);
+    for (const slot of FILE_SLOTS) for (let part = 0; part < FILE_PARTS; part++) profile.delete(partRef(uid, slot, part));
+    profile.delete(doc(db, 'profilePages', uid));
+    await profile.commit();
     await deleteDoc(doc(db, 'circleRoles', uid));
     await deleteDoc(doc(db, 'stnRequests', uid));
     await deleteDoc(doc(db, 'users', uid, 'private', 'pii'));

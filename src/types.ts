@@ -4,6 +4,7 @@ export type ModuleId =
   | 'researcher-dashboard'
   | 'admin-dashboard'
   | 'calendar'
+  | 'profile'
   | 'circles'
   | 'projects-budgets'
   | 'reservations'
@@ -76,6 +77,42 @@ export interface UserProfile {
   badgesCount: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export type ProfileVisibility = 'private' | 'members';
+export type ProfileSlot = 'cv' | 'slides1' | 'slides2' | 'slides3';
+
+export interface ProfileRow {
+  title: string;
+  place: string;
+  period: string;
+  text: string;
+}
+
+/** A PDF. Its bytes are in `/profilePages/{uid}/parts/{slot}-{n}`. */
+export interface ProfileFile {
+  slot: ProfileSlot;
+  name: string;
+  size: number;
+}
+
+/** `/profilePages/{uid}`: what a person says about themselves. The name and faculty stay in `/users/{uid}`. */
+export interface ProfilePage {
+  uid: string;
+  visibility: ProfileVisibility;
+  headline: string;
+  about: string;
+  photo: string;
+  interests: string[];
+  skills: string[];
+  languages: string[];
+  hobbies: string[];
+  openTo: ('projects' | 'publications' | 'circle' | 'mentoring' | 'conferences')[];
+  education: ProfileRow[];
+  experience: ProfileRow[];
+  contactEmail: string;
+  links: { website: string; linkedin: string; orcid: string; researchgate: string; presentation: string };
+  files: ProfileFile[];
 }
 
 /** `/stnMembers/{email}`: being on this list gives admin rights. */

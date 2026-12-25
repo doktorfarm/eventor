@@ -64,6 +64,30 @@
       },
       "required": ["uid", "email", "rodoConsentProcessing", "rodoConsentNotifications", "rodoConsentAnalytics", "pushEnabled", "preferredLanguage", "createdAt", "updatedAt"]
     },
+    "ProfilePage": {
+      "title": "ProfilePage",
+      "description": "What a person says about themselves. The document id is the user id. Private until the owner shows it.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["private", "members"] },
+        "headline": { "type": "string", "maxLength": 140 },
+        "about": { "type": "string", "maxLength": 2000 },
+        "photo": { "type": "string", "maxLength": 60000 },
+        "interests": { "type": "array", "maxItems": 12 },
+        "skills": { "type": "array", "maxItems": 12 },
+        "languages": { "type": "array", "maxItems": 12 },
+        "hobbies": { "type": "array", "maxItems": 12 },
+        "openTo": { "type": "array", "maxItems": 5 },
+        "education": { "type": "array", "maxItems": 10 },
+        "experience": { "type": "array", "maxItems": 10 },
+        "contactEmail": { "type": "string", "maxLength": 180 },
+        "links": { "type": "object" },
+        "files": { "type": "array", "maxItems": 4 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visibility", "headline", "about", "photo", "interests", "skills", "languages", "hobbies", "openTo", "education", "experience", "contactEmail", "links", "files", "createdAt", "updatedAt"]
+    },
     "ScientificCircle": {
       "title": "ScientificCircle",
       "description": "University student scientific circle (koło naukowe).",
@@ -342,6 +366,10 @@
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/UserPrivatePII" },
       "description": "Strictly isolated PII, student index numbers, and RODO consents."
+    },
+    "/profilePages/{userId}": {
+      "schema": { "$ref": "#/entities/ProfilePage" },
+      "description": "Profiles of people: private, or visible to people with an account. PDF files are in `parts`."
     },
     "/circles/{circleId}": {
       "schema": { "$ref": "#/entities/ScientificCircle" },

@@ -6,10 +6,11 @@ import { ErrorToast } from './components/ErrorToast';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { LoginView } from './components/LoginView';
 import { RegistrationView } from './components/RegistrationView';
+import { Avatar } from './components/Avatar';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isModuleId, moduleInfo, WINGS } from './data/modules';
-import { grantReminder, sendSmartNotification } from './lib/firestoreService';
+import { getProfilePage, grantReminder, sendSmartNotification } from './lib/firestoreService';
 import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
 import { stnRoleLabel } from './data/registration';
@@ -25,6 +26,7 @@ const DeaneryReportsModule = lazy(() => import('./modules/DeaneryReportsModule')
 const GrantsExplorerModule = lazy(() => import('./modules/GrantsExplorerModule').then((m) => ({ default: m.GrantsExplorerModule })));
 const LanguagesAndGrantKBModule = lazy(() => import('./modules/LanguagesAndGrantKBModule').then((m) => ({ default: m.LanguagesAndGrantKBModule })));
 const PublicCirclePage = lazy(() => import('./components/PublicCirclePage').then((m) => ({ default: m.PublicCirclePage })));
+const ProfileModule = lazy(() => import('./modules/ProfileModule').then((m) => ({ default: m.ProfileModule })));
 const PodcastStudioModule = lazy(() => import('./modules/PodcastStudioModule').then((m) => ({ default: m.PodcastStudioModule })));
 const PresentationsModule = lazy(() => import('./modules/PresentationsModule').then((m) => ({ default: m.PresentationsModule })));
 const ProjectsBudgetsModule = lazy(() => import('./modules/ProjectsBudgetsModule').then((m) => ({ default: m.ProjectsBudgetsModule })));
@@ -77,6 +79,7 @@ const WorkspaceShell: React.FC = () => {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('akademia_theme') === 'dark';
   });
+  const [photo, setPhoto] = useState('');
   const [bookingDate, setBookingDate] = useState<string | undefined>();
   const [publicationPrefill, setPublicationPrefill] = useState<PublicationDraft | undefined>();
   const [podcastPrefill, setPodcastPrefill] = useState<{ title: string; content: string } | null>(null);
@@ -120,6 +123,13 @@ const WorkspaceShell: React.FC = () => {
     if (!user) setWorkspaceOpened(false);
     else if (activeModule === 'workspace') setWorkspaceOpened(true);
   }, [user, activeModule]);
+
+  const registeredUid = profile?.uid;
+  useEffect(() => {
+    setPhoto('');
+    // The photo is only an ornament here, so the menu works without it.
+    if (registeredUid) getProfilePage(registeredUid).then((own) => setPhoto(own?.photo ?? ''), () => undefined);
+  }, [registeredUid]);
 
   const setActiveModule = (module: ModuleId) => {
     if (moduleFromHash() !== module) window.location.hash = `/${module}`;
@@ -200,6 +210,8 @@ const WorkspaceShell: React.FC = () => {
         return <AdminDashboard />;
       case 'calendar':
         return <CalendarModule onNavigate={openModule} onBook={handleBookDay} />;
+      case 'profile':
+        return <ProfileModule hash={page} onPhoto={setPhoto} />;
       case 'circles':
         return <CirclesModule />;
       case 'projects-budgets':
@@ -277,6 +289,8 @@ const WorkspaceShell: React.FC = () => {
                   type="button"
                   aria-current={activeModule === id ? 'page' : undefined}
                   onClick={() => {
+                    // From somebody's profile, the menu leads back to one's own.
+                    if (id === 'profile') window.location.hash = '/profile';
                     openModule(id);
                     setSidebarOpen(false);
                   }}
@@ -293,16 +307,20 @@ const WorkspaceShell: React.FC = () => {
         <div className="m-3 mt-0 p-3 rounded-lg bg-slate-800 shrink-0 flex items-center gap-2">
           <button
             type="button"
-            title={t('Zmień swoje dane')}
+            title={t('Mój profil')}
             onClick={() => {
-              openModule('rodo-center');
+              window.location.hash = '/profile';
+              openModule('profile');
               setSidebarOpen(false);
             }}
-            className="min-w-0 flex-1 text-left rounded-md hover:bg-slate-700"
+            className="min-w-0 flex-1 flex items-center gap-2 text-left rounded-md hover:bg-slate-700"
           >
-            <span className="block text-sm font-semibold truncate">{profile?.displayName || user.displayName}</span>
-            <span className="block text-xs text-slate-300 truncate">
-              {isChiefAdmin ? t('Główny administrator') : stnRole ? stnRoleLabel(stnRole) : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
+            <Avatar photo={photo} name={profile?.displayName || user.displayName || ''} className="w-8 h-8 text-xs" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold truncate">{profile?.displayName || user.displayName}</span>
+              <span className="block text-xs text-slate-300 truncate">
+                {isChiefAdmin ? t('Główny administrator') : stnRole ? stnRoleLabel(stnRole) : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
+              </span>
             </span>
           </button>
           <button
