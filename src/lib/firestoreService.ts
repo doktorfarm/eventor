@@ -238,6 +238,25 @@ export async function setCircleRecruitment(circle: ScientificCircle, recruitment
 }
 
 /** Only the circle's owner or an administrator may do this. */
+export async function updateCircleDetails(
+  circle: ScientificCircle,
+  details: Pick<ScientificCircle, 'name' | 'acronym' | 'faculty' | 'supervisor'>
+) {
+  const path = `circles/${circle.id}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'circles', circle.id), { ...details, updatedAt: serverTimestamp() });
+    // The public page keeps its own copy, because visitors cannot read the account.
+    if (circle.pageSlug) {
+      batch.update(doc(db, 'circlePages', circle.pageSlug), { ...details, updatedAt: serverTimestamp() });
+    }
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+/** Only the circle's owner or an administrator may do this. */
 export async function setCircleManager(circleId: string, uid: string, isManager: boolean) {
   const path = `circles/${circleId}`;
   try {
@@ -1161,7 +1180,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string, i
     ownerId: uid,
     name: t('Koło Naukowe Sztucznej Inteligencji i Robotyki'),
     acronym: 'KNSIR',
-    faculty: t('Wydział Elektroniki i Technik Informacyjnych'),
+    faculty: 'Wydział Lekarski',
     supervisor: t('dr hab. inż. Anna Kowalczyk, prof. uczelni'),
     description: t('Zespół realizujący projekty z zakresu robotyki autonomicznej, wizji komputerowej i energooszczędnych modeli edge AI w laboratoriach uczelni.'),
     status: isAdmin ? 'active' : 'pending',
@@ -1178,7 +1197,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string, i
     ownerId: uid,
     name: t('Studenckie Koło Biotechnologii i Bioinformatyki'),
     acronym: 'SKBiB',
-    faculty: t('Wydział Biologii i Biotechnologii'),
+    faculty: 'Międzyuczelniany Wydział Biotechnologii UG i GUMed',
     supervisor: t('prof. dr hab. Piotr Zieliński'),
     description: t('Interdyscyplinarne badania nad biosensorami diagnostycznymi, sekwencjonowaniem nanoporowym oraz analizą danych genomicznych.'),
     status: isAdmin ? 'active' : 'pending',

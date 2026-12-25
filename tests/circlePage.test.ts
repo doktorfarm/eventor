@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isValidSlug, readPage, safeUrl, slugFromPath, slugify, suggestSlug, tidyContent } from '../src/lib/circlePage.ts';
+import { knownFaculty } from '../src/data/registration.ts';
 
 test('a name becomes a valid address', () => {
   assert.equal(slugify('Koło Łączności i Żywienia!'), 'kolo-lacznosci-i-zywienia');
@@ -56,4 +57,9 @@ test('saving drops empty rows and completes links', () => {
   assert.deepEqual(tidy.highlights, [{ title: 'A', text: '' }]);
   assert.deepEqual(tidy.team, [{ name: 'Ola', role: '' }]);
   assert.equal(tidy.links.website, 'https://kolo.pl/');
+});
+
+test('a faculty from outside the list has to be chosen again', () => {
+  assert.equal(knownFaculty('Wydział Lekarski'), 'Wydział Lekarski');
+  for (const other of [undefined, '', 'Wydział Elektroniki i Technik Informacyjnych']) assert.equal(knownFaculty(other), '');
 });

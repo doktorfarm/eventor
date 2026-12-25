@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Segmented } from '../components/Segmented';
+import { FacultySelect } from '../components/FacultySelect';
 import { PageHeader } from '../components/PageHeader';
 import { ExternalLink, Globe, Plus, Search, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -14,7 +15,7 @@ import {
   submitCircleApplication,
 } from '../lib/firestoreService';
 import { canManageCircle, circlePagePath } from '../lib/circlePage';
-import { GUMED_CIRCLES } from '../data/registration';
+import { GUMED_CIRCLES, knownFaculty } from '../data/registration';
 import { CircleRoleRequests, MyCircleRole } from './CircleRoles';
 import { CirclePageEditor } from './CirclePageEditor';
 import type { CircleApplication, ScientificCircle } from '../types';
@@ -31,7 +32,7 @@ export const CirclesModule: React.FC = () => {
   // Create form state
   const [name, setName] = useState('');
   const [acronym, setAcronym] = useState('');
-  const [faculty, setFaculty] = useState(profile?.faculty || t('Wydział Elektroniki i Technik Informacyjnych'));
+  const [faculty, setFaculty] = useState(knownFaculty(profile?.faculty));
   const [supervisor, setSupervisor] = useState('');
   const [description, setDescription] = useState('');
   const [annualBudgetPln, setAnnualBudgetPln] = useState('35000');
@@ -233,7 +234,7 @@ export const CirclesModule: React.FC = () => {
                 list="kola-konto"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t('np. Koło Naukowe Fotoniki i Laserów')}
+                placeholder={t('np. Studenckie Koło Neurologii')}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </label>
@@ -246,17 +247,15 @@ export const CirclesModule: React.FC = () => {
                 maxLength={20}
                 value={acronym}
                 onChange={(e) => setAcronym(e.target.value)}
-                placeholder={t('np. KNFL')}
+                placeholder={t('np. SKN')}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{t('Wydział')}</span>
-              <input
-                type="text"
-                required
+              <FacultySelect
                 value={faculty}
-                onChange={(e) => setFaculty(e.target.value)}
+                onChange={setFaculty}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </label>
@@ -267,7 +266,7 @@ export const CirclesModule: React.FC = () => {
                 required
                 value={supervisor}
                 onChange={(e) => setSupervisor(e.target.value)}
-                placeholder={t('dr hab. inż. Jan Kowalski')}
+                placeholder={t('dr hab. Jan Kowalski')}
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </label>

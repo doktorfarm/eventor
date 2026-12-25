@@ -1,14 +1,21 @@
 import type { CircleRole, UserFunction } from '../types';
 import { t } from '../lib/i18n';
 
+/** Says nothing to visitors, so public pages leave it out. */
+export const OTHER_UNIT = 'Inna jednostka';
+
 export const GUMED_FACULTIES = [
   'Wydział Lekarski',
   'Wydział Farmaceutyczny',
   'Wydział Nauk o Zdrowiu',
   'Międzyuczelniany Wydział Biotechnologii UG i GUMed',
   'Szkoła Doktorska',
-  'Inna jednostka',
+  OTHER_UNIT,
 ];
+
+/** Empty when the value is not on the list, so that the person has to choose. */
+export const knownFaculty = (faculty: string | undefined): string =>
+  faculty && GUMED_FACULTIES.includes(faculty) ? faculty : '';
 
 /** What a person says they do. It describes the account and never grants rights. */
 export const functionLabel = (value: UserFunction): string =>

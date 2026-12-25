@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, CalendarDays, Mail } from 'lucide-react';
+import { OTHER_UNIT } from '../data/registration';
 import { PAGE_LINKS } from '../lib/circlePage';
 import type { CirclePage } from '../types';
 import { t } from '../lib/i18n';
@@ -31,7 +32,7 @@ export const CirclePageView: React.FC<{ page: CirclePage; applyHref?: string }> 
               )}
               <div className="min-w-0">
                 <p className="text-lg font-bold">{page.acronym}</p>
-                <p className="text-sm">{t(page.faculty)}</p>
+                {page.faculty !== OTHER_UNIT && <p className="text-sm">{t(page.faculty)}</p>}
               </div>
             </div>
             <div className="space-y-4">
