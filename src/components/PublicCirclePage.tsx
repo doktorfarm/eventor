@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getCirclePage } from '../lib/firestoreService';
 import type { CirclePage } from '../types';
+import { StnLink } from './StnLink';
 import { t, useLang } from '../lib/i18n';
 import { CirclePageView } from './CirclePageView';
 import { LanguageSwitch } from './LanguageSwitch';
@@ -27,6 +28,7 @@ export const PublicCirclePage: React.FC<{ slug: string }> = ({ slug }) => {
         <a href="/" className="font-display text-base font-bold">AkademiaOS</a>
         <LanguageSwitch />
       </div>
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6"><StnLink className="text-blue-800 dark:text-blue-300" /></div>
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pb-10">
         {state === 'loading' && <p className="text-sm text-slate-600 dark:text-slate-300">{t('Wczytywanie strony...')}</p>}
         {(state === 'missing' || state === 'failed') && (
