@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { ArrowLeft, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { CirclePageView } from '../components/CirclePageView';
 import {
   circleFacts,
@@ -17,6 +18,7 @@ import {
 } from '../lib/circlePage';
 import { getCirclePage, isPageAddressTaken, saveCirclePage } from '../lib/firestoreService';
 import { shrinkImage } from '../lib/image';
+import { CircleDetails } from './CircleDetails';
 import type { CirclePageContent, ScientificCircle } from '../types';
 import { t } from '../lib/i18n';
 
@@ -95,6 +97,7 @@ const PictureField: React.FC<{
 
 export const CirclePageEditor: React.FC<Props> = ({ circle, onClose, onSaved }) => {
   const id = useId();
+  const { user, isAdmin } = useAuth();
   const [content, setContent] = useState<CirclePageContent>(() => newPageContent(circle));
   const [slug, setSlug] = useState(circle.pageSlug ?? suggestSlug(circle));
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>(circle.pageSlug ? 'loading' : 'ready');
@@ -231,6 +234,13 @@ export const CirclePageEditor: React.FC<Props> = ({ circle, onClose, onSaved }) 
           </div>
         </div>
       </div>
+
+      {/* Kept mounted in the preview, so that unsaved corrections stay. */}
+      {(isAdmin || circle.ownerId === user?.uid) && (
+        <div hidden={view === 'preview'}>
+          <CircleDetails circle={circle} onSaved={onSaved} />
+        </div>
+      )}
 
       {state === 'loading' && <p className="text-sm text-slate-600 dark:text-slate-300">{t('Wczytywanie strony...')}</p>}
       {state === 'failed' && (

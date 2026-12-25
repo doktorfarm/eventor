@@ -8,13 +8,13 @@ import {
   functionHint,
   functionLabel,
   GUMED_CIRCLES,
-  GUMED_FACULTIES,
   invitedCircle,
   needsCircle,
   USER_FUNCTIONS,
 } from '../data/registration';
 import { t } from '../lib/i18n';
 import type { CircleRole, UserFunction } from '../types';
+import { FacultySelect } from './FacultySelect';
 import { LanguageSwitch } from './LanguageSwitch';
 
 const FIELD = 'w-full px-3.5 py-2.5 text-base rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950';
@@ -102,12 +102,7 @@ export const RegistrationView: React.FC = () => {
           <div className="grid sm:grid-cols-2 gap-5">
             <label className="block space-y-1.5">
               <span className="text-sm font-semibold">{t('Wydział')}</span>
-              <select required value={faculty} onChange={(e) => setFaculty(e.target.value)} className={FIELD}>
-                <option value="" disabled>{t('Wybierz')}</option>
-                {GUMED_FACULTIES.map((name) => (
-                  <option key={name} value={name}>{t(name)}</option>
-                ))}
-              </select>
+              <FacultySelect value={faculty} onChange={setFaculty} className={FIELD} />
             </label>
             <label className="block space-y-1.5">
               <span className="text-sm font-semibold">{t('Kierunek i rok albo jednostka')}</span>
