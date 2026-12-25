@@ -14,6 +14,7 @@ import {
   Search,
   ShieldCheck,
   ShieldEllipsis,
+  UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ export const WINGS: Wing[] = [
     modules: [
       { id: 'researcher-dashboard', label: 'Pulpit', text: 'Najbliższe terminy, projekty i nabory.', icon: LayoutDashboard, keywords: 'start home dashboard' },
       { id: 'calendar', label: 'Kalendarz', text: 'Rezerwacje, terminy grantów, projekty i nagrania w jednym miejscu.', icon: CalendarDays, keywords: 'terminy miesiąc deadline' },
+      { id: 'profile', label: 'Mój profil', text: 'Zdjęcie, zainteresowania, CV i prezentacje. Ty decydujesz, kto je widzi.', icon: UserRound, keywords: 'osoby ludzie zdjęcie hobby cv życiorys o mnie konto' },
       { id: 'admin-dashboard', label: 'Panel administratora', text: 'Koła, raporty do akceptacji, role i członkowie STN.', icon: ShieldEllipsis, adminOnly: true, keywords: 'role uprawnienia stn' },
     ],
   },

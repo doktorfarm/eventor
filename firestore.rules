@@ -194,6 +194,32 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidProfilePage(data) {
+      return data.keys().hasAll(['visibility', 'headline', 'about', 'photo', 'interests', 'skills', 'languages', 'hobbies', 'openTo', 'education', 'experience', 'contactEmail', 'links', 'files', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['visibility', 'headline', 'about', 'photo', 'interests', 'skills', 'languages', 'hobbies', 'openTo', 'education', 'experience', 'contactEmail', 'links', 'files', 'createdAt', 'updatedAt']) &&
+        data.visibility in ['private', 'members'] &&
+        isStringBetween(data.headline, 0, 140) &&
+        isStringBetween(data.about, 0, 2000) &&
+        isValidPicture(data.photo, 60000) &&
+        data.interests is list && data.interests.size() <= 12 &&
+        data.skills is list && data.skills.size() <= 12 &&
+        data.languages is list && data.languages.size() <= 12 &&
+        data.hobbies is list && data.hobbies.size() <= 12 &&
+        data.openTo is list && data.openTo.size() <= 5 &&
+        data.education is list && data.education.size() <= 10 &&
+        data.experience is list && data.experience.size() <= 10 &&
+        isStringBetween(data.contactEmail, 0, 180) &&
+        data.links is map && data.links.keys().hasOnly(['website', 'linkedin', 'orcid', 'researchgate', 'presentation']) &&
+        data.files is list && data.files.size() <= 4 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Has an account in Eventor, not just a Google sign-in.
+    function isRegistered() {
+      return isVerified() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
     // --- Circle Accounts: the owner and the board members they chose ---
     function circle(circleId) {
       return get(/databases/$(database)/documents/circles/$(circleId)).data;
@@ -482,6 +508,32 @@ service cloud.firestore {
           (isOwner(userId) || isChiefAdmin()) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['email', 'studentIndexNumber', 'universitySystemId', 'rodoConsentProcessing', 'rodoConsentNotifications', 'rodoConsentAnalytics', 'pushEnabled', 'preferredLanguage', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isChiefAdmin());
+      }
+    }
+
+    // 2b. What people say about themselves. Private until the owner shows it to people with an account;
+    // administrators see no more than anyone else.
+    match /profilePages/{userId} {
+      allow get: if isOwner(userId) || (resource != null && existing().visibility == 'members' && isRegistered());
+      allow list: if resource.data.visibility == 'members' && isRegistered();
+      allow create: if isValidId(userId) && isOwner(userId) && isRegistered() && isValidProfilePage(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isRegistered() && isValidProfilePage(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId) || isChiefAdmin();
+
+      // The CV and presentations (PDF), cut into parts that fit in a document.
+      match /parts/{partId} {
+        allow get: if isOwner(userId) || (isRegistered() &&
+          get(/databases/$(database)/documents/profilePages/$(userId)).data.visibility == 'members');
+        allow list: if false;
+        allow create, update: if isOwner(userId) && isRegistered() &&
+          partId.matches('^(cv|slides[1-3])-[0-5]$') &&
+          incoming().keys().hasOnly(['data']) &&
+          incoming().data is bytes && incoming().data.size() <= 900000;
+        allow delete: if isOwner(userId) || isChiefAdmin();
       }
     }
 

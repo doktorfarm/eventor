@@ -11,6 +11,7 @@
 5. **Temporal Integrity & Immutability**: `createdAt` and `updatedAt` must equal `request.time` on create; `createdAt` and `ownerId`/`userId` are immutable on update.
 6. **Circle Accounts**: A new circle starts as `pending`; only an admin makes it `active`. The owner names board members (`managerIds`), who can edit the page and handle recruitment but cannot change budgets, status or `managerIds`.
 7. **Public Circle Pages**: `/circlePages/{slug}` is the only data readable without signing in, and only while its circle is `active`, has `pagePublished == true` and points to that `slug`. The collection cannot be listed. Page text is always rendered as text; links are limited to `http(s)`.
+8. **Profiles of People**: `/profilePages/{uid}` and its files are readable only by their owner until the owner sets `visibility` to `members`; then by people with a `/users` document. Administrators get no wider access; chief admins may delete. Only the owner writes. Files are always opened as PDF, at most 4 per person and 6 parts of 900,000 bytes each.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Must All Return PERMISSION_DENIED)
 1. **Privilege Escalation**: Create `/users/u1` with `{ role: "admin", ... }`.
@@ -35,3 +36,4 @@
 - **Self-Accepted Circle Role**: User sets their own `/circleRoles/<uid>` to `accepted`, or accepts someone for a circle they do not chair, that is not approved, or that the person did not name.
 - **Chair by Declaration**: User asks for the role `chair`. Nobody can accept it: the chair is the owner of a circle account that an administrator approved.
 - **List Keeper Escalation**: STN secretary (`keeper`) makes another keeper, removes one, or adds someone to `/admins`.
+- **Private Profile Leak**: Another user or an administrator reads `/profilePages/u1` or `/profilePages/u1/parts/cv-0` while `visibility` is `private`, or lists profiles without asking for `members` only.

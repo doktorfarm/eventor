@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   anonymizeAndEraseUserData,
   getCircleRole,
+  getProfilePage,
   getStnRequest,
   listAuditLogs,
   sendSmartNotification,
@@ -104,11 +105,13 @@ export const RodoCenterModule: React.FC = () => {
   const handleExportRodoJson = async () => {
     const circleRole = user ? await getCircleRole(user.uid) : null;
     const stnRequest = user ? await getStnRequest(user.uid) : null;
+    const ownProfile = user ? await getProfilePage(user.uid) : null;
     const payload = {
       exportedAt: new Date().toISOString(),
       regulation: t('RODO / GDPR Art. 20 (Prawo do przenoszenia danych)'),
       publicAcademicProfile: profile,
       isolatedPrivateData: privatePii,
+      ownProfile,
       circleRole,
       stnRole,
       stnRequest,
