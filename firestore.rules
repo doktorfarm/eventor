@@ -567,7 +567,9 @@ service cloud.firestore {
           isValidId(incoming().circleId) &&
           circle(incoming().circleId).ownerId == request.auth.uid &&
           circle(incoming().circleId).status == 'active' &&
-          circle(incoming().circleId).name == existing().circleName)
+          // Once accepted, the person belongs to the circle, also after it changes its name.
+          (existing().circleId == incoming().circleId ||
+            circle(incoming().circleId).name == existing().circleName))
       );
       allow delete: if isOwner(userId) || isAdmin();
     }

@@ -71,7 +71,7 @@ export const CircleDetails: React.FC<{
       </p>
       {name.trim() !== circle.name && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
-          {t('Role w kole są przypisane do nazwy. Po jej zmianie członkowie muszą ponownie wybrać koło w „Twoja rola w kole”.')}
+          {t('Przyjęte role zostają. Kto jeszcze czeka na przyjęcie, musi po zmianie nazwy ponownie wybrać koło w „Twoja rola w kole”.')}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">

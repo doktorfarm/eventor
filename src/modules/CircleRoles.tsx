@@ -29,25 +29,31 @@ export const MyCircleRole: React.FC<{
 
   if (!user || !profile || !ready) return null;
 
-  const ownAccount = mine && circles.find((c) => c.ownerId === user.uid && c.name === mine.circleName);
+  // Whoever owns the circle's account is its chair, also after the circle changes its name.
+  const owned = circles.filter((c) => c.ownerId === user.uid && c.status !== 'archived');
+  const ownAccount =
+    owned.find((c) => c.name === mine?.circleName) ??
+    (!mine || mine.role === 'chair' ? owned.find((c) => c.status === 'active') ?? owned[0] : undefined);
+  const myRole: CircleRole | undefined = ownAccount ? 'chair' : mine?.role;
+  const myCircle = ownAccount?.name ?? circles.find((c) => c.id === mine?.circleId)?.name ?? mine?.circleName ?? '';
   const hasChair = mine && circles.some((c) => c.name === mine.circleName && c.status === 'active');
-  const state = !mine
+  const state = !myRole
     ? ''
-    : mine.role === 'chair'
+    : myRole === 'chair'
       ? ownAccount?.status === 'active'
         ? t('Konto koła jest zatwierdzone')
         : ownAccount
           ? t('Konto koła czeka na zatwierdzenie przez STN')
           : t('Załóż konto koła, żeby potwierdzić tę rolę')
-      : mine.status === 'accepted'
+      : mine?.status === 'accepted'
         ? t('Przyjęta przez przewodniczącego')
-        : mine.status === 'rejected'
+        : mine?.status === 'rejected'
           ? t('Odrzucona przez przewodniczącego')
           : t('Czeka na przewodniczącego');
 
   const openForm = () => {
-    setCircleName(mine?.circleName ?? profile.circleName ?? '');
-    setRole(mine?.role ?? 'member');
+    setCircleName(myCircle || (profile.circleName ?? ''));
+    setRole(myRole ?? 'member');
     setEditing(true);
   };
 
@@ -73,14 +79,14 @@ export const MyCircleRole: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t('Twoja rola w kole')}</h2>
-          {mine ? (
+          {myRole ? (
             <p className="text-sm text-slate-700 dark:text-slate-200">
-              {circleRoleLabel(mine.role)}, {mine.circleName}. <strong className="font-semibold">{state}</strong>
+              {circleRoleLabel(myRole)}, {myCircle}. <strong className="font-semibold">{state}</strong>
             </p>
           ) : (
             <p className="text-sm text-slate-600 dark:text-slate-300">{t('Nie masz jeszcze roli w kole.')}</p>
           )}
-          {mine?.status === 'pending' && mine.role !== 'chair' && !hasChair && (
+          {mine?.status === 'pending' && myRole !== 'chair' && !hasChair && (
             <p className="text-sm text-slate-600 dark:text-slate-300">
               {t('To koło nie ma jeszcze zatwierdzonego konta. Prośba poczeka, aż przewodniczący je założy.')}
             </p>
@@ -94,7 +100,7 @@ export const MyCircleRole: React.FC<{
               </button>
             )}
             <button type="button" onClick={openForm} className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-full">
-              {mine ? t('Zmień koło lub rolę') : t('Wybierz koło i rolę')}
+              {myRole ? t('Zmień koło lub rolę') : t('Wybierz koło i rolę')}
             </button>
           </div>
         )}
