@@ -1,9 +1,13 @@
 import { initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithCredential,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -18,6 +22,9 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { getLang } from './i18n';
+
+export { BOOTSTRAP_ADMIN_EMAIL } from './gumedEmail';
 
 const app = initializeApp(firebaseConfig);
 
@@ -47,8 +54,6 @@ if (useEmulators) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8085);
 }
-
-export const BOOTSTRAP_ADMIN_EMAIL = 'krzysztofgolacki@gmail.com';
 
 export enum OperationType {
   CREATE = 'create',
@@ -110,6 +115,28 @@ export async function signInWithGoogleSSO() {
     return signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify(identity)));
   }
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithPassword(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email, password);
+}
+
+/** The link in the e-mail proves that the address belongs to the person. It leads back to the open page. */
+export async function sendConfirmation() {
+  if (!auth.currentUser) return;
+  auth.languageCode = getLang();
+  await sendEmailVerification(auth.currentUser, { url: window.location.href });
+}
+
+export async function createPasswordAccount(email: string, password: string) {
+  await createUserWithEmailAndPassword(auth, email, password);
+  // The account exists by now. If the e-mail fails, the next screen can send it again.
+  await sendConfirmation().catch((err) => console.warn('Confirmation e-mail:', err));
+}
+
+export async function sendPasswordReset(email: string) {
+  auth.languageCode = getLang();
+  await sendPasswordResetEmail(auth, email, { url: `${window.location.origin}${window.location.pathname}#/logowanie` });
 }
 
 export async function signOutUniversity() {

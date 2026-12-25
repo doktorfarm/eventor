@@ -20,9 +20,9 @@ import { LanguageSwitch } from './LanguageSwitch';
 
 const FIELD = 'w-full px-3.5 py-2.5 text-base rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950';
 
-/** Sign-up form. The account is created only when it is sent, also after a first Google sign-in. */
+/** Sign-up form, shown after the first sign-in. The account is created only when it is sent. */
 export const RegistrationView: React.FC = () => {
-  const { user, register, login, logout, registrationDraft } = useAuth();
+  const { user, register, logout, registrationDraft } = useAuth();
   const [displayName, setDisplayName] = useState(registrationDraft?.displayName ?? user?.displayName ?? '');
   const [faculty, setFaculty] = useState(registrationDraft?.faculty ?? '');
   const [department, setDepartment] = useState(registrationDraft?.department ?? '');
@@ -79,20 +79,18 @@ export const RegistrationView: React.FC = () => {
       <main className="max-w-2xl mx-auto px-5 pt-6 pb-20 space-y-8">
         <div className="space-y-3">
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold leading-tight">
-            {user ? t('Dokończ rejestrację') : t('Zarejestruj się')}
+            {t('Dokończ rejestrację')}
           </h1>
           <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
-            {user
-              ? t('Logujesz się jako {0}. Nie masz jeszcze konta, więc uzupełnij te dane.', user.email)
-              : t('Wypełnij formularz i potwierdź go kontem Google. Nie potrzebujesz nowego hasła.')}
+            {t('Logujesz się jako {0}. Nie masz jeszcze konta, więc uzupełnij te dane.', user?.email)}
           </p>
           <button
             type="button"
             disabled={busy}
-            onClick={() => void run(user ? logout : login)}
+            onClick={() => void run(logout)}
             className="font-semibold text-blue-700 dark:text-blue-400 underline underline-offset-4 hover:no-underline"
           >
-            {user ? t('Użyj innego konta Google') : t('Masz już konto? Zaloguj się')}
+            {t('Użyj innego adresu')}
           </button>
         </div>
 
@@ -168,12 +166,12 @@ export const RegistrationView: React.FC = () => {
 
           {failed && (
             <p role="alert" className="p-3.5 text-sm text-red-800 bg-red-50 rounded-lg">
-              {t('Nie udało się dokończyć logowania kontem Google. Spróbuj ponownie.')}
+              {t('Nie udało się założyć konta. Spróbuj ponownie.')}
             </p>
           )}
           <button type="submit" disabled={busy} className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-full">
             <University className="w-5 h-5" />
-            {busy ? t('Zakładanie konta...') : user ? t('Załóż konto') : t('Zarejestruj się kontem Google')}
+            {busy ? t('Zakładanie konta...') : t('Załóż konto')}
           </button>
         </form>
       </main>

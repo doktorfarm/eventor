@@ -5,7 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ErrorToast } from './components/ErrorToast';
 import { LanguageSwitch } from './components/LanguageSwitch';
 import { RegistrationView } from './components/RegistrationView';
-import { SignInView } from './components/SignInView';
+import { ConfirmEmailView, SignInView } from './components/SignInView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isModuleId, moduleInfo, WINGS } from './data/modules';
@@ -59,6 +59,7 @@ const WorkspaceShell: React.FC = () => {
     notifications,
     unreadCount,
     needsRegistration,
+    needsConfirmation,
     logout,
     markNotificationRead,
   } = useAuth();
@@ -135,7 +136,17 @@ const WorkspaceShell: React.FC = () => {
     );
   }
 
-  if (needsRegistration || (!user && page.startsWith('#/rejestracja'))) {
+  if (user && needsConfirmation) {
+    return (
+      <>
+        <ConfirmEmailView />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  // Comes after signing in: first the GUMed address is confirmed, then the person fills in the form.
+  if (needsRegistration) {
     return (
       <>
         <RegistrationView />
@@ -148,7 +159,7 @@ const WorkspaceShell: React.FC = () => {
   if (!user) {
     return (
       <>
-        <SignInView />
+        <SignInView key={String(page.startsWith('#/rejestracja'))} newAccount={page.startsWith('#/rejestracja')} />
         <OfflineIndicator />
       </>
     );

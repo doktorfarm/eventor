@@ -12,6 +12,8 @@
 6. **Circle Accounts**: A new circle starts as `pending`; only an admin makes it `active`. The owner names board members (`managerIds`), who can edit the page and handle recruitment but cannot change budgets, status or `managerIds`.
 7. **Public Circle Pages**: `/circlePages/{slug}` is the only data readable without signing in, and only while its circle is `active`, has `pagePublished == true` and points to that `slug`. The collection cannot be listed. Page text is always rendered as text; links are limited to `http(s)`.
 
+8. **GUMed Accounts Only**: Every read and write (except public circle pages) needs a sign-in whose e-mail is confirmed and ends with `@gumed.edu.pl`; the app owner's address is the one exception. The AI routes on the server check the same.
+
 ## 2. The "Dirty Dozen" Adversarial Payloads (Must All Return PERMISSION_DENIED)
 1. **Privilege Escalation**: Create `/users/u1` with `{ role: "admin", ... }`.
 2. **PII Snooping**: User `u2` reads `/users/u1/private/pii`.
@@ -28,6 +30,7 @@
 13. **Self-Listing**: Signed-in user creates `/stnMembers/<own e-mail>`, or an STN member adds someone else.
 14. **STN Self-Approval**: STN member sets their own expense or report to `status: "approved"`.
 15. **Rights by Declaration**: User registers with `userFunction: "stn"` or `"circle_member"` and then lists other people's `/projects`. The declared function must never appear in a permission check.
+- **Unconfirmed or Foreign Address**: Someone creates a password sign-in for `x@gumed.edu.pl` without opening the link, or signs in with a confirmed `x@gmail.com`, and lists `/users`.
 - **Self-Approved Circle**: Non-admin creates `/circles/c1` with `status: "active"`, or its owner changes `pending` to `active`.
 - **Board Takeover**: Board member adds themselves or others to `managerIds`, or changes the budget.
 - **Page Hijack**: Owner of circle A overwrites `/circlePages/<slug of circle B>` or points `pageSlug` at it.

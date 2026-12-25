@@ -65,7 +65,7 @@ export const StnMembersPanel: React.FC<StnMembersPanelProps> = ({ members, users
           {t('Członkowie STN (')}{members.length})
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
-          {t('Osoba z tej listy po zalogowaniu kontem Google z podanym adresem jest administratorem i może prowadzić własne badania. Nie widzi prywatnych danych innych osób, nie nadaje uprawnień i nie zatwierdza własnych faktur ani raportów.')}
+          {t('Osoba z tej listy po zalogowaniu podanym adresem @gumed.edu.pl jest administratorem i może prowadzić własne badania. Nie widzi prywatnych danych innych osób, nie nadaje uprawnień i nie zatwierdza własnych faktur ani raportów.')}
         </p>
       </div>
       {canEditStnList && (

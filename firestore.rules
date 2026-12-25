@@ -9,12 +9,17 @@ service cloud.firestore {
     }
 
     // --- Primitive Helpers ---
-    function isSignedIn() {
-      return request.auth != null;
+    // A confirmed GUMed address, or the app owner's. Anyone can create a sign-in with any
+    // address, so nothing is readable before the link sent to that address was opened.
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true && (
+        request.auth.token.email.lower().matches('^[^@ ]+@gumed[.]edu[.]pl$') ||
+        request.auth.token.email == 'krzysztofgolacki@gmail.com'
+      );
     }
 
-    function isVerified() {
-      return request.auth != null && request.auth.token.email_verified == true;
+    function isSignedIn() {
+      return isVerified();
     }
 
     function isOwner(uid) {
