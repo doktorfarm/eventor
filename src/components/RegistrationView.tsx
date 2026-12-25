@@ -65,7 +65,7 @@ export const RegistrationView: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <header className="max-w-2xl mx-auto px-5 h-20 flex items-center justify-between gap-4">
-        <a href="#/start" className="flex items-center gap-2.5 font-display text-lg font-bold">
+        <a href="#/logowanie" className="flex items-center gap-2.5 font-display text-lg font-bold">
           <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white">
             <GraduationCap className="w-5 h-5" />
           </span>
