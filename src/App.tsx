@@ -12,6 +12,7 @@ import { isModuleId, moduleInfo, WINGS } from './data/modules';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
 import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
+import { stnRoleLabel } from './data/registration';
 import { StnLink } from './components/StnLink';
 import { t, useLang } from './lib/i18n';
 
@@ -55,7 +56,7 @@ const WorkspaceShell: React.FC = () => {
     authReady,
     profile,
     isAdmin,
-    isChiefAdmin,
+    isChiefAdmin, stnRole,
     notifications,
     unreadCount,
     login,
@@ -290,12 +291,20 @@ const WorkspaceShell: React.FC = () => {
         </nav>
 
         <div className="m-3 mt-0 p-3 rounded-lg bg-slate-800 shrink-0 flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold truncate">{profile?.displayName || user.displayName}</p>
-            <p className="text-xs text-slate-300 truncate">
-              {isChiefAdmin ? t('Administrator Dziekanatu') : isAdmin ? t('Administrator STN') : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
-            </p>
-          </div>
+          <button
+            type="button"
+            title={t('Zmień swoje dane')}
+            onClick={() => {
+              openModule('rodo-center');
+              setSidebarOpen(false);
+            }}
+            className="min-w-0 flex-1 text-left rounded-md hover:bg-slate-700"
+          >
+            <span className="block text-sm font-semibold truncate">{profile?.displayName || user.displayName}</span>
+            <span className="block text-xs text-slate-300 truncate">
+              {isChiefAdmin ? t('Główny administrator') : stnRole ? stnRoleLabel(stnRole) : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => setDarkMode((d) => !d)}

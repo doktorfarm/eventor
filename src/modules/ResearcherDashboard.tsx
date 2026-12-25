@@ -22,7 +22,7 @@ interface ResearcherDashboardProps {
 }
 
 export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavigate }) => {
-  const { user, profile, isAdmin, refreshProfile } = useAuth();
+  const { user, profile, canApproveCircle, refreshProfile } = useAuth();
   const [podcasts, setPodcasts] = useState<PodcastEpisode[]>([]);
   // Offered only once we know that there is nothing yet.
   const [isEmpty, setIsEmpty] = useState(false);
@@ -73,7 +73,7 @@ export const ResearcherDashboard: React.FC<ResearcherDashboardProps> = ({ onNavi
     if (!user) return;
     setSeeding(true);
     try {
-      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || t('Badacz'), isAdmin);
+      await seedUniversityDemoData(user.uid, profile?.displayName || user.displayName || t('Badacz'), canApproveCircle(user.uid));
       await refreshProfile();
       await loadOverview();
     } finally {
