@@ -37,7 +37,7 @@ export const MyCircleRole: React.FC<{
       ? ownAccount?.status === 'active'
         ? t('Konto koła jest zatwierdzone')
         : ownAccount
-          ? t('Konto koła czeka na administratora')
+          ? t('Konto koła czeka na zatwierdzenie przez STN')
           : t('Załóż konto koła, żeby potwierdzić tę rolę')
       : mine.status === 'accepted'
         ? t('Przyjęta przez przewodniczącego')

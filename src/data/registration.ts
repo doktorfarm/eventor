@@ -1,4 +1,4 @@
-import type { CircleRole, UserFunction } from '../types';
+import type { CircleRole, StnRole, UserFunction } from '../types';
 import { t } from '../lib/i18n.ts';
 
 /** Says nothing to visitors, so public pages leave it out. */
@@ -30,7 +30,7 @@ export const functionHint = (value: UserFunction): string =>
   ({
     circle_member: t('Wybierasz koło i swoją rolę. Zaakceptuje ją przewodniczący.'),
     supervisor: t('Założysz konto pracownika i poprowadzisz własne projekty.'),
-    stn: t('Zostaniesz administratorem, gdy sekretarz STN doda Twój adres do listy członków.'),
+    stn: t('Wybierasz swoją funkcję. Zaakceptuje ją przewodniczący STN lub zastępca. Rolę w kole możesz dodać później.'),
     independent: t('Zaprojektujesz badanie, znajdziesz grant i dodasz publikacje.'),
   })[value];
 
@@ -52,8 +52,20 @@ export const circleRoleLabel = (value: CircleRole): string =>
 
 export const circleRoleHint = (value: CircleRole): string =>
   value === 'chair'
-    ? t('Po rejestracji załóż konto koła. Zatwierdzi je administrator, a potem to Ty akceptujesz role w kole.')
+    ? t('Po rejestracji załóż konto koła. Zatwierdzi je przewodniczący STN, a potem to Ty akceptujesz role w kole.')
     : t('Rolę zaakceptuje przewodniczący koła.');
+
+export const STN_ROLES: StnRole[] = ['member', 'board', 'treasurer', 'secretary', 'deputy', 'chair'];
+
+export const stnRoleLabel = (value: StnRole): string =>
+  ({
+    member: t('Członek STN'),
+    board: t('Członek zarządu STN'),
+    treasurer: t('Skarbnik STN'),
+    secretary: t('Sekretarz STN'),
+    deputy: t('Zastępca przewodniczącego STN'),
+    chair: t('Przewodniczący STN'),
+  })[value];
 
 /** Sign-up address with the circle filled in, so the request reaches its chair. */
 export const invitePath = (circleName: string) => `#/rejestracja/${encodeURIComponent(circleName)}`;

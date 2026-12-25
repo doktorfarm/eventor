@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   anonymizeAndEraseUserData,
   getCircleRole,
+  getStnRequest,
   listAuditLogs,
   sendSmartNotification,
   updatePrivateRodoAndSSO,
@@ -13,7 +14,7 @@ import type { AuditLog } from '../types';
 import { getLang, setLang, t, type Lang } from '../lib/i18n';
 
 export const RodoCenterModule: React.FC = () => {
-  const { user, profile, privatePii, isAdmin, refreshProfile, logout } = useAuth();
+  const { user, profile, privatePii, isAdmin, stnRole, refreshProfile, logout } = useAuth();
   const [studentIndexNumber, setStudentIndexNumber] = useState(privatePii?.studentIndexNumber || '');
   const [universitySystemId, setUniversitySystemId] = useState(privatePii?.universitySystemId || '');
   const [consentProcessing, setConsentProcessing] = useState(privatePii?.rodoConsentProcessing ?? false);
@@ -101,12 +102,15 @@ export const RodoCenterModule: React.FC = () => {
 
   const handleExportRodoJson = async () => {
     const circleRole = user ? await getCircleRole(user.uid) : null;
+    const stnRequest = user ? await getStnRequest(user.uid) : null;
     const payload = {
       exportedAt: new Date().toISOString(),
       regulation: t('RODO / GDPR Art. 20 (Prawo do przenoszenia danych)'),
       publicAcademicProfile: profile,
       isolatedPrivateData: privatePii,
       circleRole,
+      stnRole,
+      stnRequest,
       auditTrailCount: auditLogs.length,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });

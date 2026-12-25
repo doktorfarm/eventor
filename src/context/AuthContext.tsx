@@ -22,8 +22,9 @@ import {
   signInWithGoogleSSO,
   signOutUniversity,
 } from '../lib/firebase';
-import { newCircleRole } from '../lib/firestoreService';
-import type { PushNotification, Registration, UserPrivatePII, UserProfile } from '../types';
+import { newCircleRole, newStnRequest } from '../lib/firestoreService';
+import { mayAssignStnRole } from '../lib/stnMembers';
+import type { PushNotification, Registration, StnMember, StnRole, UserPrivatePII, UserProfile } from '../types';
 
 interface AuthContextValue {
   user: User | null;
@@ -34,8 +35,12 @@ interface AuthContextValue {
   isAdmin: boolean;
   /** Also gives out admin rights and edits the STN member list. */
   isChiefAdmin: boolean;
-  /** Chief admins and the STN secretary edit the STN member list. */
-  canEditStnList: boolean;
+  /** The person's function in STN, or null when they are not on its list. */
+  stnRole: StnRole | null;
+  /** Whether this person may give or take away a function in STN. */
+  canAssignStnRole: (role: StnRole) => boolean;
+  /** Whether this person may approve or close a circle that belongs to this owner. */
+  canApproveCircle: (ownerId: string) => boolean;
   /** Whether this person may approve or reject something this owner submitted. */
   canDecideFor: (ownerId: string) => boolean;
   notifications: PushNotification[];
@@ -73,8 +78,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [privatePii, setPrivatePii] = useState<UserPrivatePII | null>(null);
   const [isChiefAdmin, setIsChiefAdmin] = useState(false);
-  const [isListKeeper, setIsListKeeper] = useState(false);
-  const [isStnMember, setIsStnMember] = useState(false);
+  const [stnEntry, setStnEntry] = useState<StnMember | null>(null);
   const [needsRegistration, setNeedsRegistration] = useState(false);
   const draftRef = useRef<Registration | null>(null);
   const [notifications, setNotifications] = useState<PushNotification[]>([]);
@@ -95,22 +99,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     setIsChiefAdmin(adminFlag);
 
-    let stnFlag = false;
-    let keeperFlag = false;
+    let entry: StnMember | null = null;
     if (firebaseUser.email && firebaseUser.emailVerified) {
       const memberRef = doc(db, 'stnMembers', firebaseUser.email.toLowerCase());
       try {
         const member = await getDoc(memberRef);
-        stnFlag = member.exists();
-        keeperFlag = member.data()?.keeper === true;
+        entry = member.exists() ? (member.data() as StnMember) : null;
         // Links the account to the list entry. Admin rights do not depend on it.
-        if (stnFlag && member.data()?.uid !== uid) await updateDoc(memberRef, { uid });
+        if (entry && entry.uid !== uid) await updateDoc(memberRef, { uid });
       } catch (err) {
         console.warn('STN member list:', err);
       }
     }
-    setIsStnMember(stnFlag);
-    setIsListKeeper(keeperFlag);
+    setStnEntry(entry);
 
     const profileRef = doc(db, 'users', uid);
     try {
@@ -125,7 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setPrivatePii(null);
           return;
         }
-        const { circleRole, ...details } = draft;
+        const { circleRole, stnRole: askedStnRole, ...details } = draft;
         const batch = writeBatch(db);
         batch.set(profileRef, {
           ...details,
@@ -143,6 +144,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           batch.set(
             doc(db, 'circleRoles', uid),
             newCircleRole(uid, { userName: draft.displayName, faculty: draft.faculty, circleName: draft.circleName, role: circleRole })
+          );
+        }
+        if (askedStnRole && firebaseUser.email && !entry) {
+          batch.set(
+            doc(db, 'stnRequests', uid),
+            newStnRequest(uid, { userName: draft.displayName, email: firebaseUser.email, faculty: draft.faculty, role: askedStnRole })
           );
         }
         await batch.commit();
@@ -187,8 +194,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setPrivatePii(null);
         setNeedsRegistration(false);
         setIsChiefAdmin(false);
-        setIsStnMember(false);
-        setIsListKeeper(false);
+        setStnEntry(null);
         setNotifications([]);
         setAuthReady(true);
       }
@@ -249,7 +255,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const isStnMember = stnEntry !== null;
+  const stnRole = stnEntry ? stnEntry.role ?? 'member' : null;
   const isAdmin = isChiefAdmin || isStnMember;
+  const canAssignStnRole = (role: StnRole) => mayAssignStnRole(stnRole, isChiefAdmin, role);
+  const canApproveCircle = (ownerId: string) =>
+    isChiefAdmin || stnRole === 'chair' || stnRole === 'deputy' || (stnEntry?.approvesCircles === true && ownerId !== uid);
   const canDecideFor = (ownerId: string) => isChiefAdmin || (isStnMember && ownerId !== uid);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -262,7 +273,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         privatePii,
         isAdmin,
         isChiefAdmin,
-        canEditStnList: isChiefAdmin || isListKeeper,
+        stnRole,
+        canAssignStnRole,
+        canApproveCircle,
         canDecideFor,
         notifications,
         unreadCount,

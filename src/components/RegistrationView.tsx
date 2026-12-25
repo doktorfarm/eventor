@@ -10,11 +10,13 @@ import {
   GUMED_CIRCLES,
   invitedCircle,
   needsCircle,
+  STN_ROLES,
+  stnRoleLabel,
   USER_FUNCTIONS,
 } from '../data/registration';
 import { StnLink } from './StnLink';
 import { t } from '../lib/i18n';
-import type { CircleRole, UserFunction } from '../types';
+import type { CircleRole, StnRole, UserFunction } from '../types';
 import { FacultySelect } from './FacultySelect';
 import { LanguageSwitch } from './LanguageSwitch';
 
@@ -30,6 +32,7 @@ export const RegistrationView: React.FC = () => {
   const [userFunction, setUserFunction] = useState<UserFunction | null>(registrationDraft?.userFunction ?? (invited ? 'circle_member' : null));
   const [circleName, setCircleName] = useState(registrationDraft?.circleName ?? invited);
   const [circleRole, setCircleRole] = useState<CircleRole | ''>(registrationDraft?.circleRole ?? '');
+  const [stnRole, setStnRole] = useState<StnRole | ''>(registrationDraft?.stnRole ?? '');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -58,6 +61,7 @@ export const RegistrationView: React.FC = () => {
         userFunction,
         circleName: needsCircle(userFunction) ? circleName.trim() : '',
         ...(userFunction === 'circle_member' && circleRole && { circleRole }),
+        ...(userFunction === 'stn' && stnRole && { stnRole }),
       })
     );
   };
@@ -159,10 +163,20 @@ export const RegistrationView: React.FC = () => {
             </div>
           )}
 
+          {userFunction === 'stn' && (
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold">{t('Twoja funkcja w STN')}</span>
+              <select required value={stnRole} onChange={(e) => setStnRole(e.target.value as StnRole)} className={FIELD}>
+                <option value="" disabled>{t('Wybierz')}</option>
+                {STN_ROLES.map((value) => <option key={value} value={value}>{stnRoleLabel(value)}</option>)}
+              </select>
+            </label>
+          )}
+
           <label className="flex gap-3 text-sm leading-relaxed">
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 accent-blue-700" />
             <span>
-              {t('Zgadzam się na przetwarzanie danych z formularza i adresu e-mail w celu prowadzenia konta. Imię, wydział i funkcję zobaczą inni zalogowani, a e-mail tylko główny administrator. Konto mogę usunąć w Centrum RODO.')}
+              {t('Zgadzam się na przetwarzanie danych z formularza i adresu e-mail w celu prowadzenia konta. Imię, wydział i funkcję zobaczą inni zalogowani, a e-mail tylko główny administrator. Jeśli działasz w STN, Twój e-mail zobaczą też członkowie STN. Konto mogę usunąć w Centrum RODO.')}
             </span>
           </label>
 

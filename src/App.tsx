@@ -12,6 +12,7 @@ import { isModuleId, moduleInfo, WINGS } from './data/modules';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
 import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
+import { stnRoleLabel } from './data/registration';
 import { StnLink } from './components/StnLink';
 import { t, useLang } from './lib/i18n';
 
@@ -55,7 +56,7 @@ const WorkspaceShell: React.FC = () => {
     authReady,
     profile,
     isAdmin,
-    isChiefAdmin,
+    isChiefAdmin, stnRole,
     notifications,
     unreadCount,
     login,
@@ -293,7 +294,7 @@ const WorkspaceShell: React.FC = () => {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold truncate">{profile?.displayName || user.displayName}</p>
             <p className="text-xs text-slate-300 truncate">
-              {isChiefAdmin ? t('Administrator Dziekanatu') : isAdmin ? t('Administrator STN') : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
+              {isChiefAdmin ? t('Administrator Dziekanatu') : stnRole ? stnRoleLabel(stnRole) : profile?.role === 'student' ? 'Student' : t('Naukowiec')}, {profile?.xp || 0} XP
             </p>
           </div>
           <button

@@ -35,10 +35,28 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/stnMembers/$(request.auth.token.email.lower()));
     }
 
-    // The STN secretary: an STN member whom a chief admin let edit the member list.
-    function isListKeeper() {
-      return isStnMember() &&
-        get(/databases/$(database)/documents/stnMembers/$(request.auth.token.email.lower())).data.get('keeper', false) == true;
+    function myStnEntry() {
+      return get(/databases/$(database)/documents/stnMembers/$(request.auth.token.email.lower())).data;
+    }
+
+    // The STN chair and deputy run the system: they approve circles and give out functions in STN.
+    function isStnLeader() {
+      return isStnMember() && myStnEntry().get('role', 'member') in ['chair', 'deputy'];
+    }
+
+    // Who may give, change or take away this STN function. The secretary only looks after ordinary members.
+    function canAssignStnRole(role) {
+      return isChiefAdmin() || (isStnMember() && (
+        myStnEntry().get('role', 'member') == 'chair' ||
+        (myStnEntry().get('role', 'member') == 'deputy' && !(role in ['chair', 'deputy'])) ||
+        (myStnEntry().get('role', 'member') == 'secretary' && role == 'member')
+      ));
+    }
+
+    // Helpers named by the chair or deputy approve circles too, but never their own.
+    function canApproveCircle(ownerId) {
+      return isChiefAdmin() || isStnLeader() ||
+        (isStnMember() && myStnEntry().get('approvesCircles', false) == true && ownerId != request.auth.uid);
     }
 
     function isAdmin() {
@@ -77,6 +95,10 @@ service cloud.firestore {
         isValidId(data.uid) &&
         isStringBetween(data.grantedBy, 1, 128) &&
         data.createdAt is timestamp;
+    }
+
+    function isStnRole(role) {
+      return role in ['chair', 'deputy', 'secretary', 'treasurer', 'board', 'member'];
     }
 
     function isValidMemberEmail(email) {
@@ -378,20 +400,48 @@ service cloud.firestore {
     match /stnMembers/{email} {
       allow get: if isVerified() && (request.auth.token.email.lower() == email || isAdmin());
       allow list: if isAdmin();
-      allow create: if (isChiefAdmin() || isListKeeper()) && isValidMemberEmail(email) &&
-        incoming().keys().hasAll(['email', 'addedBy', 'createdAt']) &&
-        incoming().keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+      allow create: if canAssignStnRole(incoming().role) && isValidMemberEmail(email) &&
+        incoming().keys().hasAll(['email', 'role', 'addedBy', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'role', 'uid', 'addedBy', 'createdAt']) &&
+        isStnRole(incoming().role) &&
+        // An account is linked here only when its own request is being accepted.
+        (!('uid' in incoming()) ||
+          get(/databases/$(database)/documents/stnRequests/$(incoming().uid)).data.email == email) &&
         incoming().email == email &&
         incoming().addedBy == request.auth.uid &&
         incoming().createdAt == request.time;
       // On first sign-in the member links their account, so the list can show who joined.
-      // Only a chief admin names the secretary.
+      // Functions are changed by those who may give both the old and the new one.
       allow update: if (isVerified() && request.auth.token.email.lower() == email &&
           incoming().uid == request.auth.uid &&
           incoming().diff(existing()).affectedKeys().hasOnly(['uid'])) ||
-        (isChiefAdmin() && incoming().keeper is bool &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['keeper']));
-      allow delete: if isChiefAdmin() || (isListKeeper() && existing().get('keeper', false) != true) || (isVerified() && request.auth.token.email.lower() == email);
+        ((isChiefAdmin() || isStnLeader()) &&
+          canAssignStnRole(existing().get('role', 'member')) && canAssignStnRole(incoming().role) &&
+          isStnRole(incoming().role) && incoming().approvesCircles is bool &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'approvesCircles']));
+      allow delete: if (canAssignStnRole(existing().get('role', 'member')) &&
+          (existing().get('approvesCircles', false) != true || isChiefAdmin() || isStnLeader())) ||
+        (isVerified() && request.auth.token.email.lower() == email);
+    }
+
+    // 1c. Requests for a function in STN (document id = user). Accepting one adds the person to the list above.
+    match /stnRequests/{userId} {
+      allow get: if isOwner(userId) || canAssignStnRole('member');
+      allow list: if canAssignStnRole('member');
+      allow create, update: if isVerified() && isOwner(userId) &&
+        incoming().keys().hasAll(['userId', 'userName', 'email', 'faculty', 'role', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'userName', 'email', 'faculty', 'role', 'status', 'createdAt']) &&
+        incoming().userId == userId &&
+        incoming().email == request.auth.token.email.lower() &&
+        isStringBetween(incoming().userName, 2, 100) &&
+        isStringBetween(incoming().faculty, 1, 120) &&
+        isStnRole(incoming().role) &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+      allow update: if !isOwner(userId) && canAssignStnRole(existing().role) &&
+        incoming().status == 'rejected' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isOwner(userId) || canAssignStnRole(existing().role);
     }
 
     // 2. Public Academic Profiles (PII-Free)
@@ -441,7 +491,7 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.status in ['active', 'pending'] || resource.data.ownerId == request.auth.uid || isAdmin());
       allow create: if isValidId(circleId) && isVerified() && isValidScientificCircle(incoming()) &&
         incoming().ownerId == request.auth.uid &&
-        (incoming().status == 'pending' || isAdmin()) &&
+        (incoming().status == 'pending' || canApproveCircle(request.auth.uid)) &&
         !incoming().keys().hasAny(['managerIds', 'pageSlug', 'pagePublished']) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
@@ -453,7 +503,7 @@ service cloud.firestore {
         (!incoming().diff(existing()).affectedKeys().hasAny(['pageSlug']) ||
           ('pageSlug' in incoming() &&
             getAfter(/databases/$(database)/documents/circlePages/$(incoming().pageSlug)).data.circleId == circleId)) && (
-          isAdmin() ||
+          (isAdmin() && (incoming().status == existing().status || canApproveCircle(existing().ownerId))) ||
           (existing().ownerId == request.auth.uid &&
             existing().status != 'archived' &&
             incoming().status == existing().status &&
@@ -462,7 +512,7 @@ service cloud.firestore {
             existing().status != 'archived' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['description', 'membersCount', 'recruitmentOpen', 'pageSlug', 'pagePublished', 'updatedAt']))
         );
-      allow delete: if isValidId(circleId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow delete: if isValidId(circleId) && (canApproveCircle(existing().ownerId) || (isVerified() && existing().ownerId == request.auth.uid));
 
       match /applications/{applicationId} {
         allow get: if isValidId(circleId) && isValidId(applicationId) && isSignedIn() &&
