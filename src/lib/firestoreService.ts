@@ -38,6 +38,8 @@ import type {
   ResourceReservation,
   ScientificCircle,
   StnMember,
+  StnRequest,
+  StnRole,
   UserPrivatePII,
   UserProfile,
 } from '../types';
@@ -163,7 +165,7 @@ export async function createCircle(
     annualBudgetPln: number;
     recruitmentOpen: boolean;
   },
-  isAdmin: boolean
+  approved: boolean
 ) {
   const path = 'circles';
   try {
@@ -175,7 +177,7 @@ export async function createCircle(
       supervisor: clip(payload.supervisor, 100),
       description: clip(payload.description, 1000),
       // Someone else has to confirm that the circle is real.
-      status: isAdmin ? 'active' : 'pending',
+      status: approved ? 'active' : 'pending',
       annualBudgetPln: Math.max(0, Number(payload.annualBudgetPln) || 0),
       spentPln: 0,
       membersCount: 1,
@@ -188,9 +190,9 @@ export async function createCircle(
       sendSmartNotification(
         ownerId,
         t('Utworzono konto koła {0}', clip(payload.acronym, 20)),
-        isAdmin
+        approved
           ? t('Koło „{0}” zostało zarejestrowane i jest gotowe na nabór członków.', clip(payload.name, 100))
-          : t('Konto koła „{0}” czeka na zatwierdzenie przez administratora. Stronę wizytówkę możesz przygotować już teraz.', clip(payload.name, 100)),
+          : t('Konto koła „{0}” czeka na zatwierdzenie przez STN. Stronę wizytówkę możesz przygotować już teraz.', clip(payload.name, 100)),
         'circle'
       )
     );
@@ -400,6 +402,15 @@ export async function decideCircleApplication(
   }
 }
 
+/** The person's own name and place at the university. Rights are never changed here. */
+export async function updateOwnProfile(uid: string, details: Pick<UserProfile, 'displayName' | 'faculty' | 'department'>) {
+  try {
+    await updateDoc(doc(db, 'users', uid), { ...details, updatedAt: serverTimestamp() });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+  }
+}
+
 // --- Roles in circles: asked for by the person, accepted by the chair ---
 type CircleRoleDetails = Pick<CircleRoleRequest, 'userName' | 'faculty' | 'circleName' | 'role'>;
 
@@ -432,16 +443,12 @@ export async function askForCircleRole(uid: string, details: CircleRoleDetails) 
 
 export async function listCircleRoles(circle: ScientificCircle): Promise<CircleRoleRequest[]> {
   try {
-    const snap = await getDocs(
-      query(
-        collection(db, 'circleRoles'),
-        where('circleName', '==', circle.name),
-        where('status', 'in', ['pending', 'accepted']),
-        limit(200)
-      )
-    );
-    return snap.docs
-      .map((d) => d.data() as CircleRoleRequest)
+    // Accepted people stay with the circle when its name changes, so look for them by its id.
+    const find = (field: 'circleName' | 'circleId', value: string) =>
+      getDocs(query(collection(db, 'circleRoles'), where(field, '==', value), where('status', 'in', ['pending', 'accepted']), limit(200)));
+    const found = await Promise.all([find('circleName', circle.name), find('circleId', circle.id)]);
+    const people = new Map(found.flatMap((snap) => snap.docs.map((d) => [d.id, d.data() as CircleRoleRequest])));
+    return [...people.values()]
       .filter((r) => r.role !== 'chair' && (r.circleId === '' || r.circleId === circle.id));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'circleRoles');
@@ -1030,7 +1037,7 @@ export async function addStnMembers(actorId: string, emails: string[]) {
   try {
     const batch = writeBatch(db);
     for (const email of emails) {
-      batch.set(doc(db, 'stnMembers', email), { email, addedBy: actorId, createdAt: serverTimestamp() });
+      batch.set(doc(db, 'stnMembers', email), { email, role: 'member', addedBy: actorId, createdAt: serverTimestamp() });
     }
     batch.set(doc(collection(db, 'auditLogs')), {
       actorId,
@@ -1045,22 +1052,107 @@ export async function addStnMembers(actorId: string, emails: string[]) {
   }
 }
 
-/** Chief admins only: the secretary adds and removes members, but cannot name another secretary. */
-export async function setStnListKeeper(actorId: string, member: StnMember, keeper: boolean) {
+/**
+ * Changes a function in STN or lets the person help with approving circles.
+ * `outgoing` is the present chair, who becomes an ordinary member in the same step.
+ */
+export async function updateStnMember(
+  actorId: string,
+  member: StnMember,
+  changes: { role: StnRole; approvesCircles: boolean },
+  outgoing?: StnMember
+) {
   const path = `stnMembers/${member.email}`;
   try {
     const batch = writeBatch(db);
-    batch.update(doc(db, 'stnMembers', member.email), { keeper });
+    batch.update(doc(db, 'stnMembers', member.email), changes);
+    if (outgoing) batch.update(doc(db, 'stnMembers', outgoing.email), { role: 'member', approvesCircles: false });
     batch.set(doc(collection(db, 'auditLogs')), {
       actorId,
-      action: 'STN_LIST_KEEPER_CHANGED',
+      action: 'STN_ROLE_CHANGED',
       resourceType: 'stnMembers',
-      details: `${keeper ? 'Nadano' : 'Odebrano'} prawo prowadzenia listy STN: ${member.uid ?? 'osoba bez konta'}.`,
+      details: `${member.uid ?? 'osoba bez konta'}: ${changes.role}${changes.approvesCircles ? ', zatwierdza koła' : ''}.`,
       createdAt: serverTimestamp(),
     });
     await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export const newStnRequest = (userId: string, details: Pick<StnRequest, 'userName' | 'email' | 'faculty' | 'role'>) => ({
+  ...details,
+  email: details.email.toLowerCase(),
+  userId,
+  status: 'pending',
+  createdAt: serverTimestamp(),
+});
+
+export async function askForStnRole(uid: string, details: Pick<StnRequest, 'userName' | 'email' | 'faculty' | 'role'>) {
+  try {
+    await setDoc(doc(db, 'stnRequests', uid), newStnRequest(uid, details));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `stnRequests/${uid}`);
+  }
+}
+
+export async function getStnRequest(uid: string): Promise<StnRequest | null> {
+  try {
+    const snap = await getDoc(doc(db, 'stnRequests', uid));
+    return snap.exists() ? (snap.data() as StnRequest) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `stnRequests/${uid}`);
+  }
+}
+
+export async function listStnRequests(): Promise<StnRequest[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'stnRequests'), where('status', '==', 'pending'), limit(200)));
+    return snap.docs.map((d) => d.data() as StnRequest).sort((a, b) => a.userName.localeCompare(b.userName));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'stnRequests');
+  }
+}
+
+/** `member` is the person's entry when their address is on the list already. */
+export async function acceptStnRequest(actorId: string, request: StnRequest, member?: StnMember, outgoing?: StnMember) {
+  const path = `stnRequests/${request.userId}`;
+  try {
+    const batch = writeBatch(db);
+    const entry = doc(db, 'stnMembers', request.email);
+    if (member) {
+      batch.update(entry, { role: request.role, approvesCircles: member.approvesCircles ?? false });
+    } else {
+      batch.set(entry, { email: request.email, role: request.role, uid: request.userId, addedBy: actorId, createdAt: serverTimestamp() });
+    }
+    if (outgoing) batch.update(doc(db, 'stnMembers', outgoing.email), { role: 'member', approvesCircles: false });
+    batch.delete(doc(db, 'stnRequests', request.userId));
+    batch.set(doc(collection(db, 'auditLogs')), {
+      actorId,
+      action: 'STN_ROLE_ACCEPTED',
+      resourceType: 'stnMembers',
+      details: `${request.userId}: ${request.role}.`,
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+  await afterSave(
+    sendSmartNotification(
+      request.userId,
+      t('Twoja funkcja w STN jest przyjęta'),
+      t('Odśwież stronę, a zobaczysz panel administratora.'),
+      'system'
+    )
+  );
+}
+
+export async function rejectStnRequest(request: StnRequest) {
+  try {
+    await updateDoc(doc(db, 'stnRequests', request.userId), { status: 'rejected' });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `stnRequests/${request.userId}`);
   }
 }
 
@@ -1147,6 +1239,7 @@ export async function anonymizeAndEraseUserData(uid: string, email?: string | nu
   try {
     await recordAuditLog(uid, 'RODO_ERASURE_REQUEST', 'users', 'Użytkownik zażądał usunięcia danych osobowych (Art. 17 RODO).');
     await deleteDoc(doc(db, 'circleRoles', uid));
+    await deleteDoc(doc(db, 'stnRequests', uid));
     await deleteDoc(doc(db, 'users', uid, 'private', 'pii'));
     await deleteDoc(doc(db, 'users', uid));
     if (email) await deleteDoc(doc(db, 'stnMembers', email.toLowerCase()));
@@ -1171,7 +1264,7 @@ export function grantReminder(): { title: string; body: string } {
 }
 
 // Explicit one-time university starter dataset seeding (<= 8 docs, user-triggered only)
-export async function seedUniversityDemoData(uid: string, displayName: string, isAdmin = false) {
+export async function seedUniversityDemoData(uid: string, displayName: string, approved = false) {
   const batch = writeBatch(db);
   const now = serverTimestamp();
 
@@ -1183,7 +1276,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string, i
     faculty: 'Wydział Lekarski',
     supervisor: t('dr hab. inż. Anna Kowalczyk, prof. uczelni'),
     description: t('Zespół realizujący projekty z zakresu robotyki autonomicznej, wizji komputerowej i energooszczędnych modeli edge AI w laboratoriach uczelni.'),
-    status: isAdmin ? 'active' : 'pending',
+    status: approved ? 'active' : 'pending',
     annualBudgetPln: 65000,
     spentPln: 28400,
     membersCount: 28,
@@ -1200,7 +1293,7 @@ export async function seedUniversityDemoData(uid: string, displayName: string, i
     faculty: 'Międzyuczelniany Wydział Biotechnologii UG i GUMed',
     supervisor: t('prof. dr hab. Piotr Zieliński'),
     description: t('Interdyscyplinarne badania nad biosensorami diagnostycznymi, sekwencjonowaniem nanoporowym oraz analizą danych genomicznych.'),
-    status: isAdmin ? 'active' : 'pending',
+    status: approved ? 'active' : 'pending',
     annualBudgetPln: 48000,
     spentPln: 19250,
     membersCount: 19,

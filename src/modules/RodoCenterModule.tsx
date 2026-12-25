@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { Bell, Download, ShieldCheck, Trash2, University } from 'lucide-react';
+import { MyDetails } from './MyDetails';
 import { useAuth } from '../context/AuthContext';
 import {
   anonymizeAndEraseUserData,
   getCircleRole,
+  getStnRequest,
   listAuditLogs,
   sendSmartNotification,
   updatePrivateRodoAndSSO,
@@ -13,7 +15,7 @@ import type { AuditLog } from '../types';
 import { getLang, setLang, t, type Lang } from '../lib/i18n';
 
 export const RodoCenterModule: React.FC = () => {
-  const { user, profile, privatePii, isAdmin, refreshProfile, logout } = useAuth();
+  const { user, profile, privatePii, isAdmin, stnRole, refreshProfile, logout } = useAuth();
   const [studentIndexNumber, setStudentIndexNumber] = useState(privatePii?.studentIndexNumber || '');
   const [universitySystemId, setUniversitySystemId] = useState(privatePii?.universitySystemId || '');
   const [consentProcessing, setConsentProcessing] = useState(privatePii?.rodoConsentProcessing ?? false);
@@ -101,12 +103,15 @@ export const RodoCenterModule: React.FC = () => {
 
   const handleExportRodoJson = async () => {
     const circleRole = user ? await getCircleRole(user.uid) : null;
+    const stnRequest = user ? await getStnRequest(user.uid) : null;
     const payload = {
       exportedAt: new Date().toISOString(),
       regulation: t('RODO / GDPR Art. 20 (Prawo do przenoszenia danych)'),
       publicAcademicProfile: profile,
       isolatedPrivateData: privatePii,
       circleRole,
+      stnRole,
+      stnRequest,
       auditTrailCount: auditLogs.length,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -127,6 +132,8 @@ export const RodoCenterModule: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader module="rodo-center" />
+
+      <MyDetails />
 
       {savedNotice && (
         <div className="p-3.5 text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg">

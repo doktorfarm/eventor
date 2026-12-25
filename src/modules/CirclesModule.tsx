@@ -17,12 +17,13 @@ import {
 import { canManageCircle, circlePagePath } from '../lib/circlePage';
 import { GUMED_CIRCLES, knownFaculty } from '../data/registration';
 import { CircleRoleRequests, MyCircleRole } from './CircleRoles';
+import { MyStnRole } from './MyStnRole';
 import { CirclePageEditor } from './CirclePageEditor';
 import type { CircleApplication, ScientificCircle } from '../types';
 import { locale, t } from '../lib/i18n';
 
 export const CirclesModule: React.FC = () => {
-  const { user, profile, isAdmin } = useAuth();
+  const { user, profile, isAdmin, canApproveCircle } = useAuth();
   const [circles, setCircles] = useState<ScientificCircle[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -94,7 +95,7 @@ export const CirclesModule: React.FC = () => {
         description: description.length >= 10 ? description : t('{0} — działalność badawcza i studencka.', name),
         annualBudgetPln: Number(annualBudgetPln) || 0,
         recruitmentOpen: true,
-      }, isAdmin);
+      }, canApproveCircle(user.uid));
       setName('');
       setAcronym('');
       setSupervisor('');
@@ -201,6 +202,7 @@ export const CirclesModule: React.FC = () => {
           setShowCreateForm(true);
         }}
       />
+      <MyStnRole />
       {circles
         .filter((c) => c.ownerId === user?.uid && c.status === 'active')
         .map((c) => <CircleRoleRequests key={c.id} circle={c} onChange={async () => void (await loadData())} />)}
@@ -218,9 +220,9 @@ export const CirclesModule: React.FC = () => {
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             {t('Nowe konto koła')}
           </h2>
-          {!isAdmin && (
+          {!(user && canApproveCircle(user.uid)) && (
             <p className="text-sm text-slate-600 dark:text-slate-300 max-w-[70ch]">
-              {t('Konto zakładasz w imieniu koła i zostajesz jego właścicielem. Administrator je zatwierdzi, a w tym czasie możesz przygotować stronę wizytówkę.')}
+              {t('Konto zakładasz w imieniu koła i zostajesz jego właścicielem. Zatwierdzi je przewodniczący STN, a w tym czasie możesz przygotować stronę wizytówkę.')}
             </p>
           )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

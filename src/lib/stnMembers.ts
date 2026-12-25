@@ -1,3 +1,4 @@
+import type { StnRole } from '../types';
 import { isAllowedEmail } from './gumedEmail.ts';
 
 /** Same shape as `isValidMemberEmail` in firestore.rules. */
@@ -15,4 +16,11 @@ export function parseMemberEmails(text: string): { emails: string[]; invalid: st
     else invalid.add(word);
   }
   return { emails: [...emails], invalid: [...invalid] };
+}
+
+/** Same rule as `canAssignStnRole` in firestore.rules. */
+export function mayAssignStnRole(mine: StnRole | null, isChiefAdmin: boolean, role: StnRole): boolean {
+  if (isChiefAdmin || mine === 'chair') return true;
+  if (mine === 'deputy') return role !== 'chair' && role !== 'deputy';
+  return mine === 'secretary' && role === 'member';
 }

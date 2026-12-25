@@ -12,6 +12,7 @@ import {
   listProjects,
   listReservations,
   listStnMembers,
+  listStnRequests,
   setCircleStatus,
   updateUserRoleByAdmin,
 } from '../lib/firestoreService';
@@ -22,14 +23,15 @@ import type {
   ResourceReservation,
   ScientificCircle,
   StnMember,
+  StnRequest,
   UserProfile,
 } from '../types';
 import { locale, t } from '../lib/i18n';
-import { functionLabel } from '../data/registration';
+import { functionLabel, stnRoleLabel } from '../data/registration';
 import { StnMembersPanel } from './StnMembersPanel';
 
 export const AdminDashboard: React.FC = () => {
-  const { user, isAdmin, isChiefAdmin, canDecideFor } = useAuth();
+  const { user, isAdmin, isChiefAdmin, canDecideFor, canAssignStnRole, canApproveCircle } = useAuth();
   const [circles, setCircles] = useState<ScientificCircle[]>([]);
   const [projects, setProjects] = useState<ResearchProject[]>([]);
   const [reports, setReports] = useState<DeaneryReport[]>([]);
@@ -37,6 +39,7 @@ export const AdminDashboard: React.FC = () => {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [adminIds, setAdminIds] = useState<string[]>([]);
   const [stnMembers, setStnMembers] = useState<StnMember[]>([]);
+  const [stnRequests, setStnRequests] = useState<StnRequest[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -44,7 +47,7 @@ export const AdminDashboard: React.FC = () => {
     if (!user) return;
     setLoading(true);
     try {
-      const [c, p, rep, res, u, logs, admins, members] = await Promise.all([
+      const [c, p, rep, res, u, logs, admins, members, asking] = await Promise.all([
         listCircles(),
         listProjects(user.uid, isAdmin),
         listDeaneryReports(user.uid, isAdmin),
@@ -53,6 +56,7 @@ export const AdminDashboard: React.FC = () => {
         listAuditLogs(user.uid, isAdmin),
         isAdmin ? listAdminIds() : Promise.resolve([]),
         isAdmin ? listStnMembers() : Promise.resolve([]),
+        canAssignStnRole('member') ? listStnRequests() : Promise.resolve([]),
       ]);
       setCircles(c);
       setProjects(p);
@@ -62,6 +66,7 @@ export const AdminDashboard: React.FC = () => {
       setAuditLogs(logs);
       setAdminIds(admins);
       setStnMembers(members);
+      setStnRequests(asking);
     } finally {
       setLoading(false);
     }
@@ -222,7 +227,7 @@ export const AdminDashboard: React.FC = () => {
                       <p className="text-xs text-slate-500 dark:text-slate-300">{c.acronym} · {c.membersCount}{' '}{t('członków')}</p>
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
-                      {c.status === 'pending' && (
+                      {c.status === 'pending' && canApproveCircle(c.ownerId) && (
                         <button
                           type="button"
                           onClick={() => void handleCircleStatus(c, 'active')}
@@ -233,6 +238,8 @@ export const AdminDashboard: React.FC = () => {
                       )}
                       <select
                         value={c.status}
+                        disabled={!canApproveCircle(c.ownerId)}
+                        title={canApproveCircle(c.ownerId) ? undefined : t('Koła zatwierdza przewodniczący STN, zastępca lub wyznaczona osoba')}
                         onChange={(e) => void handleCircleStatus(c, e.target.value as ScientificCircle['status'])}
                         aria-label={t('Status koła {0}', c.acronym)}
                         className="px-2.5 py-1 text-xs rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -267,11 +274,11 @@ export const AdminDashboard: React.FC = () => {
                       )}
                     </div>
                     <div className="flex items-center gap-2.5 shrink-0">
-                      {stnMembers.some((m) => m.uid === u.id) && (
-                        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
-                          {t('Administrator STN')}
+                      {stnMembers.filter((m) => m.uid === u.id).map((m) => (
+                        <span key={m.email} className="px-2.5 py-1 text-xs font-semibold rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300">
+                          {stnRoleLabel(m.role ?? 'member')}
                         </span>
-                      )}
+                      ))}
                       <select
                         value={actualRole(u)}
                         disabled={u.id === user?.uid || !isChiefAdmin}
@@ -302,7 +309,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Outside the loading switch, so its form keeps what was typed */}
-      <StnMembersPanel members={stnMembers} users={users} onChange={loadAll} />
+      <StnMembersPanel members={stnMembers} requests={stnRequests} users={users} onChange={loadAll} />
     </div>
   );
 };

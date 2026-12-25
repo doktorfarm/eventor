@@ -30,6 +30,20 @@ export interface Registration {
   userFunction: UserFunction;
   circleName: string;
   circleRole?: CircleRole;
+  stnRole?: StnRole;
+}
+
+/** `/stnMembers/{email}.role`. The chair and deputy approve circles and give out the other functions. */
+export type StnRole = 'chair' | 'deputy' | 'secretary' | 'treasurer' | 'board' | 'member';
+
+/** `/stnRequests/{uid}`: a function in STN that a person asks for. Removed once accepted. */
+export interface StnRequest {
+  userId: string;
+  userName: string;
+  email: string;
+  faculty: string;
+  role: StnRole;
+  status: 'pending' | 'rejected';
 }
 
 /** `chair` is only a declaration: the chair is the owner of an approved circle account. */
@@ -68,8 +82,9 @@ export interface UserProfile {
 export interface StnMember {
   email: string;
   addedBy: string;
-  /** The STN secretary, who keeps the list. Set by a chief admin. */
-  keeper?: boolean;
+  role?: StnRole;
+  /** A helper named by the chair or deputy: approves circles, but not their own. */
+  approvesCircles?: boolean;
   /** Set when the member signs in for the first time. */
   uid?: string;
   createdAt?: Timestamp;
