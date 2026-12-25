@@ -400,6 +400,15 @@ export async function decideCircleApplication(
   }
 }
 
+/** The person's own name and place at the university. Rights are never changed here. */
+export async function updateOwnProfile(uid: string, details: Pick<UserProfile, 'displayName' | 'faculty' | 'department'>) {
+  try {
+    await updateDoc(doc(db, 'users', uid), { ...details, updatedAt: serverTimestamp() });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+  }
+}
+
 // --- Roles in circles: asked for by the person, accepted by the chair ---
 type CircleRoleDetails = Pick<CircleRoleRequest, 'userName' | 'faculty' | 'circleName' | 'role'>;
 
@@ -432,16 +441,12 @@ export async function askForCircleRole(uid: string, details: CircleRoleDetails) 
 
 export async function listCircleRoles(circle: ScientificCircle): Promise<CircleRoleRequest[]> {
   try {
-    const snap = await getDocs(
-      query(
-        collection(db, 'circleRoles'),
-        where('circleName', '==', circle.name),
-        where('status', 'in', ['pending', 'accepted']),
-        limit(200)
-      )
-    );
-    return snap.docs
-      .map((d) => d.data() as CircleRoleRequest)
+    // Accepted people stay with the circle when its name changes, so look for them by its id.
+    const find = (field: 'circleName' | 'circleId', value: string) =>
+      getDocs(query(collection(db, 'circleRoles'), where(field, '==', value), where('status', 'in', ['pending', 'accepted']), limit(200)));
+    const found = await Promise.all([find('circleName', circle.name), find('circleId', circle.id)]);
+    const people = new Map(found.flatMap((snap) => snap.docs.map((d) => [d.id, d.data() as CircleRoleRequest])));
+    return [...people.values()]
       .filter((r) => r.role !== 'chair' && (r.circleId === '' || r.circleId === circle.id));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'circleRoles');

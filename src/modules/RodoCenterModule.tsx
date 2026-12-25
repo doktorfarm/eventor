@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { Bell, Download, ShieldCheck, Trash2, University } from 'lucide-react';
+import { MyDetails } from './MyDetails';
 import { useAuth } from '../context/AuthContext';
 import {
   anonymizeAndEraseUserData,
@@ -127,6 +128,8 @@ export const RodoCenterModule: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader module="rodo-center" />
+
+      <MyDetails />
 
       {savedNotice && (
         <div className="p-3.5 text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg">
