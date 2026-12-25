@@ -16,12 +16,15 @@ import {
 import {
   auth,
   BOOTSTRAP_ADMIN_EMAIL,
+  createPasswordAccount,
   db,
   handleFirestoreError,
   OperationType,
   signInWithGoogleSSO,
+  signInWithPassword,
   signOutUniversity,
 } from '../lib/firebase';
+import { isAllowedEmail } from '../lib/gumedEmail';
 import { newCircleRole, newStnRequest } from '../lib/firestoreService';
 import { mayAssignStnRole } from '../lib/stnMembers';
 import type { PushNotification, Registration, StnMember, StnRole, UserPrivatePII, UserProfile } from '../types';
@@ -45,10 +48,19 @@ interface AuthContextValue {
   canDecideFor: (ownerId: string) => boolean;
   notifications: PushNotification[];
   unreadCount: number;
-  login: () => Promise<void>;
-  /** Signed in with Google, but the registration form was not sent yet. */
+  /** Signs in with a GUMed address and the password set in this app. */
+  login: (email: string, password: string) => Promise<void>;
+  /** The app owner's Google account. Other addresses outside GUMed are signed out again. */
+  loginWithGoogle: () => Promise<void>;
+  /** Creates the sign-in and sends an e-mail with a link that confirms the address. */
+  createAccount: (email: string, password: string) => Promise<void>;
+  /** Signed in, but the link from the e-mail was not opened yet, so there is no access to data. */
+  needsConfirmation: boolean;
+  /** Looks again whether the address is confirmed; true when it is. */
+  checkConfirmation: () => Promise<boolean>;
+  /** Signed in, but the registration form was not sent yet. */
   needsRegistration: boolean;
-  /** Creates the account, signing in with Google first when needed. */
+  /** Saves the registration form of the signed-in person. */
   register: (data: Registration) => Promise<void>;
   /** The last form that was not saved, so nothing has to be typed twice. */
   registrationDraft: Registration | null;
@@ -80,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isChiefAdmin, setIsChiefAdmin] = useState(false);
   const [stnEntry, setStnEntry] = useState<StnMember | null>(null);
   const [needsRegistration, setNeedsRegistration] = useState(false);
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const draftRef = useRef<Registration | null>(null);
   const [notifications, setNotifications] = useState<PushNotification[]>([]);
 
@@ -182,17 +195,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const openAccount = async (firebaseUser: User) => {
+    if (!firebaseUser.emailVerified) {
+      setNeedsConfirmation(true);
+      return;
+    }
+    // The link may have been opened after this token was issued; the rules read the token.
+    const { claims } = await firebaseUser.getIdTokenResult();
+    if (claims.email_verified !== true) await firebaseUser.getIdToken(true);
+    setNeedsConfirmation(false);
+    await ensureUserDocuments(firebaseUser);
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser && !isAllowedEmail(firebaseUser.email)) {
+        void signOutUniversity();
+        return;
+      }
       setUser(firebaseUser);
       if (firebaseUser) {
         // A new person signs in: hide the previous one until the data is ready.
         setAuthReady(false);
-        void ensureUserDocuments(firebaseUser).finally(() => setAuthReady(true));
+        void openAccount(firebaseUser).finally(() => setAuthReady(true));
       } else {
         setProfile(null);
         setPrivatePii(null);
         setNeedsRegistration(false);
+        setNeedsConfirmation(false);
         setIsChiefAdmin(false);
         setStnEntry(null);
         setNotifications([]);
@@ -205,7 +235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Real-time push notification stream (bounded with limit, gated on authReady & uid)
   const uid = user?.uid;
   useEffect(() => {
-    if (!authReady || !uid) return;
+    if (!authReady || !uid || needsConfirmation) return;
     const notifQuery = query(
       collection(db, 'notifications'),
       where('userId', '==', uid),
@@ -224,22 +254,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
     return unsub;
-  }, [authReady, uid]);
+  }, [authReady, uid, needsConfirmation]);
 
   const refreshProfile = async () => {
     if (!user) return;
     await ensureUserDocuments(user);
   };
 
-  const login = async () => {
+  const login = async (email: string, password: string) => {
     draftRef.current = null;
-    await signInWithGoogleSSO();
+    await signInWithPassword(email, password);
+  };
+
+  const loginWithGoogle = async () => {
+    draftRef.current = null;
+    const { user: signedIn } = await signInWithGoogleSSO();
+    if (!isAllowedEmail(signedIn.email)) throw Object.assign(new Error('Not a GUMed address'), { code: 'app/not-gumed' });
+  };
+
+  const createAccount = async (email: string, password: string) => {
+    draftRef.current = null;
+    await createPasswordAccount(email, password);
+  };
+
+  const checkConfirmation = async () => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    if (!current.emailVerified) return false;
+    await openAccount(current);
+    return true;
   };
 
   const register = async (data: Registration) => {
+    if (!user) return;
     draftRef.current = data;
-    if (user) await ensureUserDocuments(user);
-    else await signInWithGoogleSSO();
+    await ensureUserDocuments(user);
   };
 
   const logout = async () => {
@@ -280,6 +330,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         notifications,
         unreadCount,
         login,
+        loginWithGoogle,
+        createAccount,
+        needsConfirmation,
+        checkConfirmation,
         needsRegistration,
         register,
         registrationDraft: draftRef.current,

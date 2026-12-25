@@ -3,15 +3,15 @@ import { test } from 'node:test';
 import { mayAssignStnRole, parseMemberEmails } from '../src/lib/stnMembers.ts';
 
 test('reads addresses from lines, comma lists and mail headers', () => {
-  const { emails, invalid } = parseMemberEmails('Ala@Example.com\n"Jan Kowalski" <jan.k@gumed.edu.pl>, ola+stn@example.com;ala@example.com');
-  assert.deepEqual(emails, ['ala@example.com', 'jan.k@gumed.edu.pl', 'ola+stn@example.com']);
+  const { emails, invalid } = parseMemberEmails('Ala@GUMed.edu.pl\n"Jan Kowalski" <jan.k@gumed.edu.pl>, ola+stn@gumed.edu.pl;ala@gumed.edu.pl');
+  assert.deepEqual(emails, ['ala@gumed.edu.pl', 'jan.k@gumed.edu.pl', 'ola+stn@gumed.edu.pl']);
   assert.deepEqual(invalid, []);
 });
 
 test('reports addresses it cannot use', () => {
-  const { emails, invalid } = parseMemberEmails('jan@gumed, a/b@example.com ok@example.com');
-  assert.deepEqual(emails, ['ok@example.com']);
-  assert.deepEqual(invalid, ['jan@gumed', 'a/b@example.com']);
+  const { emails, invalid } = parseMemberEmails('jan@gumed, a/b@gumed.edu.pl ola@gmail.com ok@gumed.edu.pl');
+  assert.deepEqual(emails, ['ok@gumed.edu.pl']);
+  assert.deepEqual(invalid, ['jan@gumed', 'a/b@gumed.edu.pl', 'ola@gmail.com']);
 });
 
 test('who may give which function in STN', () => {

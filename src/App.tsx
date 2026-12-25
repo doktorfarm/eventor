@@ -4,8 +4,8 @@ import { CommandPalette } from './components/CommandPalette';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ErrorToast } from './components/ErrorToast';
 import { LanguageSwitch } from './components/LanguageSwitch';
-import { LoginView } from './components/LoginView';
 import { RegistrationView } from './components/RegistrationView';
+import { ConfirmEmailView, SignInView } from './components/SignInView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAComponents';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isModuleId, moduleInfo, WINGS } from './data/modules';
@@ -59,8 +59,8 @@ const WorkspaceShell: React.FC = () => {
     isChiefAdmin, stnRole,
     notifications,
     unreadCount,
-    login,
     needsRegistration,
+    needsConfirmation,
     logout,
     markNotificationRead,
   } = useAuth();
@@ -137,7 +137,17 @@ const WorkspaceShell: React.FC = () => {
     );
   }
 
-  if (needsRegistration || (!user && page.startsWith('#/rejestracja'))) {
+  if (user && needsConfirmation) {
+    return (
+      <>
+        <ConfirmEmailView />
+        <OfflineIndicator />
+      </>
+    );
+  }
+
+  // Comes after signing in: first the GUMed address is confirmed, then the person fills in the form.
+  if (needsRegistration) {
     return (
       <>
         <RegistrationView />
@@ -146,15 +156,11 @@ const WorkspaceShell: React.FC = () => {
     );
   }
 
-  if (!user || page === '#/start') {
-    const signIn = async () => {
-      await login();
-      // The start page stays open for signed-in people, so leave it after signing in.
-      if (window.location.hash === '#/start') window.location.hash = '/researcher-dashboard';
-    };
+  // No start page here: the STN site is the way in. A link to a module opens it right after signing in.
+  if (!user) {
     return (
       <>
-        <LoginView onLogin={signIn} signedIn={Boolean(user)} />
+        <SignInView key={String(page.startsWith('#/rejestracja'))} newAccount={page.startsWith('#/rejestracja')} />
         <OfflineIndicator />
       </>
     );
@@ -254,7 +260,7 @@ const WorkspaceShell: React.FC = () => {
         }`}
       >
         <div className="h-[var(--bar)] px-5 flex items-center justify-between shrink-0">
-          <a href="#/start" title={t('Strona główna')} className="flex items-center gap-2.5 rounded-lg">
+          <a href="#/researcher-dashboard" title={t('Pulpit')} className="flex items-center gap-2.5 rounded-lg">
             <span className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 shrink-0">
               <GraduationCap className="w-5 h-5" />
             </span>
@@ -330,7 +336,7 @@ const WorkspaceShell: React.FC = () => {
       <div className="flex-1 min-w-0 flex flex-col pb-[var(--tabs)]">
         <header className="sticky top-0 z-30 h-[var(--bar)] shrink-0 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur">
           <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-2 sm:gap-3">
-            <a href="#/start" aria-label={t('AkademiaOS, strona główna')} className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0 lg:hidden">
+            <a href="#/researcher-dashboard" aria-label={t('AkademiaOS, pulpit')} className="grid place-items-center w-10 h-10 rounded-[12px] bg-blue-700 text-white shrink-0 lg:hidden">
               <GraduationCap className="w-5 h-5" />
             </a>
             <button

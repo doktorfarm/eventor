@@ -12,7 +12,7 @@ const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: 
 const verify = createTokenVerifier(PROJECT, keys);
 
 const token = (over: Record<string, unknown> = {}, key = privateKey, exp = '1h') =>
-  new SignJWT({ email_verified: true, ...over })
+  new SignJWT({ email: 'ala@gumed.edu.pl', email_verified: true, ...over })
     .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
     .setSubject('user1')
     .setIssuer(`https://securetoken.google.com/${(over.project as string) ?? PROJECT}`)
@@ -26,6 +26,11 @@ test('rejects a token of another project', async () => assert.rejects(verify(awa
 test('rejects a token signed by someone else', async () => assert.rejects(verify(await token({}, stranger.privateKey))));
 test('rejects an expired token', async () => assert.rejects(verify(await token({}, privateKey, '-1m'))));
 test('rejects an unverified e-mail', async () => assert.rejects(verify(await token({ email_verified: false }))));
+test('rejects an address from outside GUMed', async () => {
+  await assert.rejects(verify(await token({ email: 'ala@gmail.com' })));
+  await assert.rejects(verify(await token({ email: 'ala@gumed.edu.pl.example.com' })));
+  await assert.rejects(verify(await token({ email: undefined })));
+});
 test('rejects an unsigned token', async () => {
   const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   await assert.rejects(verify(`${part({ alg: 'none' })}.${part({ sub: 'user1', aud: PROJECT })}.`));

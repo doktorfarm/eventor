@@ -57,7 +57,7 @@ export const CirclePageView: React.FC<{ page: CirclePage; applyHref?: string }> 
             <h2 className={heading}>{page.recruitmentOpen ? t('Dołącz do nas') : t('Nabór zamknięty')}</h2>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {page.recruitmentOpen
-                ? t('Nabór trwa. Zgłoszenie wyślesz po zalogowaniu kontem Google.')
+                ? t('Nabór trwa. Zgłoszenie wyślesz po zalogowaniu adresem GUMed.')
                 : t('Teraz nie przyjmujemy zgłoszeń. Zajrzyj tu później.')}
             </p>
             {page.recruitmentOpen &&

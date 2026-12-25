@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { isAllowedEmail } from './src/lib/gumedEmail.ts';
 
 const GOOGLE_KEYS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -19,6 +20,7 @@ export function createTokenVerifier(
     if (!payload.sub) throw new Error('Token without a user id');
     // The Firestore rules ask for a verified e-mail before any write; so do we.
     if (payload.email_verified !== true) throw new Error('E-mail not verified');
+    if (!isAllowedEmail(payload.email as string | undefined)) throw new Error('Not a GUMed address');
     return payload.sub;
   };
 }
