@@ -160,7 +160,7 @@ export const SignInView: React.FC<{ newAccount: boolean }> = ({ newAccount }) =>
       </p>
       {!newAccount && (
         <p className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 text-sm">
-          <button type="button" onClick={() => void run(loginWithGoogle)} disabled={busy} className="py-2 text-slate-600 dark:text-slate-300 underline underline-offset-4 hover:no-underline">
+          <button type="button" onClick={() => void run(loginWithGoogle)} disabled={busy} className="py-2 text-left text-slate-600 dark:text-slate-300 underline underline-offset-4 hover:no-underline">
             {t('Główny administrator: zaloguj się przez Google')}
           </button>
         </p>
