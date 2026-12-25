@@ -110,6 +110,11 @@ export const CirclePageEditor: React.FC<Props> = ({ circle, onClose, onSaved }) 
   const published = circle.pagePublished === true;
   const approved = circle.status === 'active';
 
+  // The editor replaces the list of circles, which may be scrolled far down.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
   useEffect(() => {
     if (!circle.pageSlug) return;
     getCirclePage(circle.pageSlug)
@@ -459,7 +464,7 @@ export const CirclePageEditor: React.FC<Props> = ({ circle, onClose, onSaved }) 
       )}
 
       {state === 'ready' && (
-        <div className="sticky bottom-4 z-20 bg-white dark:bg-card rounded-xl border border-slate-200 dark:border-slate-800 px-5 py-4 flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-[calc(1rem+var(--tabs))] z-20 bg-white dark:bg-card rounded-xl border border-slate-200 dark:border-slate-800 px-5 py-4 flex flex-wrap items-center gap-3">
           <button
             type="button"
             disabled={saving}

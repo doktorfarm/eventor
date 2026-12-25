@@ -1,5 +1,5 @@
 import type { CircleRole, UserFunction } from '../types';
-import { t } from '../lib/i18n';
+import { t } from '../lib/i18n.ts';
 
 /** Says nothing to visitors, so public pages leave it out. */
 export const OTHER_UNIT = 'Inna jednostka';
