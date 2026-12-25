@@ -12,6 +12,7 @@ import {
   needsCircle,
   USER_FUNCTIONS,
 } from '../data/registration';
+import { StnLink } from './StnLink';
 import { t } from '../lib/i18n';
 import type { CircleRole, UserFunction } from '../types';
 import { FacultySelect } from './FacultySelect';
@@ -72,6 +73,8 @@ export const RegistrationView: React.FC = () => {
         </a>
         <LanguageSwitch />
       </header>
+
+      <div className="max-w-2xl mx-auto px-5"><StnLink className="text-blue-800 dark:text-blue-300" /></div>
 
       <main className="max-w-2xl mx-auto px-5 pt-6 pb-20 space-y-8">
         <div className="space-y-3">

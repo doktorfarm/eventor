@@ -9,6 +9,7 @@ import { FloatingObjects, type FloatingObject } from './landing/FloatingObjects'
 import { ModuleDirectory } from './landing/ModuleDirectory';
 import { ProjectPath } from './landing/ProjectPath';
 import { SampleSizeDemo } from './landing/SampleSizeDemo';
+import { STN_SITE, StnLink } from './StnLink';
 import { getLang, t } from '../lib/i18n';
 
 const SAMPLE_DAY = [
@@ -137,6 +138,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, signedIn }) => {
             </button>}
           </div>
         </header>
+        <div className="w-full max-w-7xl mx-auto px-5 sm:px-8"><StnLink /></div>
 
         <main className="flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 pt-10 lg:pt-32 pb-[26rem] lg:pb-28 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           <div className="space-y-6">
@@ -242,7 +244,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLogin, signedIn }) => {
           {errorNote}
           <div className="flex flex-wrap items-center gap-3">{signInButton}</div>
           <p>
-            <a href="https://doktorfarm.github.io/stn-website/" className="font-semibold underline underline-offset-4 hover:no-underline">
+            <a href={STN_SITE} className="font-semibold underline underline-offset-4 hover:no-underline">
               {t('Strona Studenckiego Towarzystwa Naukowego GUMed')}
             </a>
           </p>

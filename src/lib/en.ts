@@ -861,6 +861,7 @@ export const en: Record<string, string> = {
   'To koło nie ma jeszcze zatwierdzonego konta. Prośba poczeka, aż przewodniczący je założy.': "This circle has no approved account yet. The request waits until the chair creates one.",
   'Role w kole {0}': "Roles in the circle {0}",
   'Rola w zarządzie daje dostęp do konta koła: strony, naboru i zgłoszeń.': "A board role opens the circle account: its page, recruitment and applications.",
+  'Wróć na stronę STN': 'Back to the STN site',
   'Kopiuj link z zaproszeniem': 'Copy invitation link',
   'Nikt jeszcze nie poprosił o rolę w tym kole. Wyślij członkom link z zaproszeniem: po rejestracji ich prośby pojawią się tutaj z przyciskiem „Przyjmij”. Kto ma już konto, wybiera koło i rolę na tej stronie.': 'Nobody has asked for a role in this circle yet. Send members the invitation link: once they sign up, their requests appear here with an "Accept" button. People who already have an account choose the circle and role on this page.',
   'Przyjmij': "Accept",

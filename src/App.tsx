@@ -12,6 +12,7 @@ import { isModuleId, moduleInfo, WINGS } from './data/modules';
 import { grantReminder, sendSmartNotification } from './lib/firestoreService';
 import { slugFromPath } from './lib/circlePage';
 import type { ModuleId, PublicationDraft } from './types';
+import { StnLink } from './components/StnLink';
 import { t, useLang } from './lib/i18n';
 
 // Each module loads when it is first opened.
@@ -262,6 +263,8 @@ const WorkspaceShell: React.FC = () => {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        <StnLink className="mx-6 mb-2 shrink-0 text-slate-200" />
 
         <nav aria-label={t('Moduły')} className="flex-1 overflow-y-auto px-3 pb-4 space-y-3.5">
           {WINGS.map((wing) => (
